@@ -1,0 +1,13 @@
+// Reads lines of writing away from the page, so that drawing never waits. When it is not needed the
+// page ends this worker: only then does the memory of the models go back to the device.
+"use strict";
+const FILES = { zh: ["ocr.onnx", "ocr.yml"], ko: ["ocr-ko.onnx", "ocr-ko.yml"] }, open = {}; let base = "", more = "", ready = null;
+// What the device fetched once stays there.
+const file = async (n) => { if (/\/shelf\//.test(base)) { const r = await fetch((/-ko\./.test(n) && more ? more : base) + n); if (!r.ok) throw Object.assign(new Error(n), { status: r.status }); return r; } const box = await self.caches?.open("note-ml-1").catch(() => null), u = base + n, old = await box?.match(u); if (old) return old; const r = await fetch(u); if (!r.ok) throw Object.assign(new Error(n), { status: r.status }); await box?.put(u, r.clone()).catch(() => {}); return r; };
+const words = (y) => { const l = y.slice(y.indexOf("character_dict:")).split("\n").slice(1), o = [""]; for (const x of l) { const m = x.match(/^\s*- (.*)$/); if (!m) break; const v = m[1]; o.push(/^'.*'$/.test(v) ? v.slice(1, -1).replace(/''/g, "'") : /^".*"$/.test(v) ? JSON.parse(v) : v); } return [...o, " "]; };
+const get = (k) => { ready ||= (async () => { importScripts(base + "ort.wasm.min.js"); ort.env.wasm.wasmPaths = base; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) >> 1)) : 1; ort.env.logLevel = "error"; })(); return (open[k] ||= (async () => { await ready; const [m, y] = await Promise.all(FILES[k].map(file)); return { s: await ort.InferenceSession.create(new Uint8Array(await m.arrayBuffer()), { executionProviders: ["wasm"], logSeverityLevel: 3 }), d: words(await y.text()) }; })().catch((e) => { delete open[k]; throw e; })); };
+const read = async (m, p) => {
+  const n = p.width * p.height, x = new Float32Array(3 * n); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) x[c * n + i] = p.data[i * 4 + 2 - c] / 127.5 - 1;
+  const o = Object.values(await m.s.run({ [m.s.inputNames[0]]: new ort.Tensor("float32", x, [1, 3, p.height, p.width]) }))[0], [, T, C] = o.dims, y = o.data; let t = "", sum = 0, k = 0, was = 0; for (let i = 0; i < T; i++) { let b = 0, v = -1; for (let j = 0, at = i * C; j < C; j++) if (y[at + j] > v) { v = y[at + j]; b = j; } if (b && b !== was) { t += m.d[b] ?? ""; sum += v; k++; } was = b; } o.dispose?.(); return { t: t.trim(), p: k ? sum / k : 0 };
+};
+onmessage = async ({ data: q }) => { try { base = q.base; more = q.ko || ""; postMessage({ id: q.id, r: await read(await get(q.k), q.p) }); } catch (e) { postMessage({ id: q.id, e: String(e?.message || e), status: e?.status }); } };

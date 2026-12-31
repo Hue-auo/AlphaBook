@@ -1,0 +1,3 @@
+doll.bin (the figure for drawing): made with tools/doll/make_doll.py from the base mesh, the
+"universal", ethnic, "ideal proportions" and nipple shapes, the default skeleton and its weights of
+MakeHuman (www.makehumancommunity.org), released under CC0 1.0 Universal. Smoothed and packed by us.

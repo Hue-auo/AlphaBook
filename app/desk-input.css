@@ -1,0 +1,522 @@
+/* AlphaBook Desktop Input — Context Menu, Shortcut Sheet & Settings
+ * Uses only the 7 design tokens: --bg, --float, --line, --ink, --dim, --accent, --barbg
+ * Glacier blue-grey accent: #4C5E70 (light) / #A4B3C2 (dark). Smooth non-bouncing motion.
+ */
+:root {
+  --bg: #FFFFFF;
+  --float: #FBFBFD;
+  --line: rgba(30, 34, 40, 0.12);
+  --ink: #2F3134;
+  --dim: #66686C;
+  --accent: #4C5E70;
+  --barbg: #ECECF0;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1C1C1E;
+    --float: #29292C;
+    --line: rgba(255, 255, 255, 0.12);
+    --ink: #E3E4E6;
+    --dim: #A6A8AC;
+    --accent: #A4B3C2;
+    --barbg: #2B2B2E;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #1C1C1E;
+  --float: #29292C;
+  --line: rgba(255, 255, 255, 0.12);
+  --ink: #E3E4E6;
+  --dim: #A6A8AC;
+  --accent: #A4B3C2;
+  --barbg: #2B2B2E;
+  color-scheme: dark;
+}
+
+/* ───────────────────────── Context Menu & Submenu ───────────────────────── */
+.di-menu {
+  position: fixed;
+  z-index: 9500;
+  min-width: 210px;
+  max-width: 280px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--float);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 16%, transparent);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  animation: di-fade 110ms cubic-bezier(0.22, 0.8, 0.28, 1);
+  user-select: none;
+}
+
+.di-submenu {
+  z-index: 9510;
+}
+
+@keyframes di-fade {
+  from { opacity: 0; transform: translateY(-2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.di-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 90ms cubic-bezier(0.22, 0.8, 0.28, 1), color 90ms cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+.di-item:hover,
+.di-item:focus-visible {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: none;
+}
+
+.di-item.di-danger:hover,
+.di-item.di-danger:focus-visible {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.di-ic {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--dim);
+}
+
+.di-ic svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.di-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.di-kbd {
+  margin-left: 14px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.di-arrow {
+  margin-left: 10px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--dim);
+}
+
+.di-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+
+/* ───────────────────────── Modal Veil & Dialogs ───────────────────────── */
+.di-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 9600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: color-mix(in srgb, var(--ink) 36%, transparent);
+  animation: di-fade 120ms cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+.di-modal {
+  width: min(880px, 100%);
+  max-height: min(84vh, 760px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--float);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: 0 20px 54px color-mix(in srgb, var(--ink) 24%, transparent);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  overflow: hidden;
+}
+
+.di-set-modal {
+  width: min(680px, 100%);
+}
+
+.di-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--barbg);
+}
+
+.di-modal-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.di-head-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.di-modal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--float);
+}
+
+.di-search {
+  flex: 1 1 220px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.di-search:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-color: var(--accent);
+}
+
+.di-select {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.di-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.di-pill {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 100ms cubic-bezier(0.22, 0.8, 0.28, 1), color 100ms cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+.di-pill.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+/* ───────────────────────── Buttons & Segmented Control ───────────────────────── */
+.di-btn,
+.di-mini-btn,
+.di-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 90ms cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+.di-btn:hover:not(:disabled),
+.di-mini-btn:hover:not(:disabled),
+.di-icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+}
+
+.di-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.di-btn.di-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.di-icon-btn {
+  width: 32px;
+  padding: 0;
+}
+
+.di-icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.di-mini-btn {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.di-wheel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 13px;
+}
+
+.di-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--barbg);
+  border: 1px solid var(--line);
+}
+
+.di-seg-btn {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.di-seg-btn.on {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* ───────────────────────── Cheat Sheet Grid ───────────────────────── */
+.di-sheet-grid {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px;
+  align-content: start;
+}
+
+.di-sheet-sec {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.di-sheet-sec h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.di-sheet-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.di-sheet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.di-sheet-name {
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.di-kbd-badge {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--barbg);
+  color: var(--ink);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+}
+
+/* ───────────────────────── Settings List ───────────────────────── */
+.di-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 18px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  color: var(--ink);
+}
+
+.di-notice.di-warn {
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg));
+}
+
+.di-notice-acts {
+  display: flex;
+  gap: 6px;
+}
+
+.di-set-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 18px;
+}
+
+.di-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.di-set-row:last-child {
+  border-bottom: 0;
+}
+
+.di-set-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.di-set-name {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.di-set-scope {
+  font-size: 11.5px;
+  color: var(--dim);
+}
+
+.di-set-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.di-key-btn {
+  min-width: 116px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--barbg);
+  color: var(--ink);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 90ms cubic-bezier(0.22, 0.8, 0.28, 1), background 90ms cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+.di-key-btn.custom {
+  border-color: var(--accent);
+}
+
+.di-key-btn.recording {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.di-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--barbg);
+}
+
+.di-foot-right {
+  display: flex;
+  gap: 8px;
+}
+
+.di-empty {
+  margin: 24px 0;
+  text-align: center;
+  color: var(--dim);
+  font-size: 13px;
+}
+.keytips { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }
+.keytips span { position: absolute; min-width: 16px; padding: 1px 4px; box-sizing: border-box; text-align: center; font: 600 11px/16px ui-monospace, Consolas, monospace; color: var(--bg); background: var(--ink); border-radius: 4px; box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+.keytips b { opacity: .45; font-weight: 600; }
+
+/* The colour chosen by the reader comes last. */
+:root[data-look="orange"][data-look] { --bg: #F4F0E8; --float: #FCF9F4; --line: rgba(40, 34, 26, 0.14); --ink: #1F1C18; --dim: #5C544A; --accent: #B54527; --barbg: #EAE4D9; }
+@media (prefers-color-scheme: dark) { :root[data-look="orange"][data-look] { --bg: #1B1916; --float: #26231F; --line: rgba(255, 248, 238, 0.13); --ink: #F2ECE2; --dim: #B0A79A; --accent: #E57352; --barbg: #34302B; } }
