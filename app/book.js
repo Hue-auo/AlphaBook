@@ -1081,7 +1081,7 @@ const Book = (() => {
         autoFinish: false,
         resolve: resolveDone,
         finalValue() {
-          return phase === "settle" ? targetTurned : currentProgress > 0.32;
+          return phase === "settle" ? targetTurned : currentProgress > (opts.near || 0.32);
         },
         tick(now) {
           if (phase === "drag") {
@@ -1159,7 +1159,7 @@ const Book = (() => {
         },
         cancel() {
           if (active !== task) return;
-          finishActive(false);
+          finishActive(phase === "settle" ? targetTurned : false);
         },
         get progress() {
           return currentProgress;

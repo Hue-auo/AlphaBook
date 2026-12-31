@@ -2,8 +2,8 @@
 "use strict";
 const QuickRing = ({ h, icon, T, sheet, items, swap, change }) => {
   const R = 96, R2 = 152, NS = "http://www.w3.org/2000/svg", TAU = Math.PI * 2;
-  let box = null, list = [], at = -1, sub = [], pick = null, subs = [], word = null, arc = null, from = null, moved = false, held = null, spanAt = 0, far = 0, rest = 0, grab = null, press = 0;
-  const shut = () => { clearTimeout(rest); clearTimeout(press); grab = null; box?.remove(); box = null; at = -1; pick = null; subs = []; };
+  let mid = null, wait = 0, last = null, box = null, list = [], at = -1, sub = [], pick = null, subs = [], word = null, arc = null, from = null, moved = false, held = null, spanAt = 0, far = 0, rest = 0, grab = null, press = 0;
+  const shut = () => { cancelAnimationFrame(wait); wait = 0; mid = null; clearTimeout(rest); clearTimeout(press); grab = null; const b = box; box = null; if (b) { b.style.pointerEvents = "none"; if (!b.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) b.remove(); else b.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.9)" }], { duration: 160, easing: "cubic-bezier(.4,0,.8,.4)", fill: "forwards" }).onfinish = () => b.remove(); } at = -1; pick = null; subs = []; };
   const put = (e, a, k) => { e.style.left = Math.cos(a) * k + "px"; e.style.top = Math.sin(a) * k + "px"; };
   const angle = (i) => -Math.PI / 2 + (i * TAU) / list.length;
   const say = (t) => { word.textContent = t || ""; };
@@ -14,11 +14,13 @@ const QuickRing = ({ h, icon, T, sheet, items, swap, change }) => {
     return e;
   };
   const done = (o) => { if (!o || o.off) return; navigator.vibrate?.(8); shut(); o.run(); };
+  const calm = () => !Element.prototype.animate || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fade = (e) => { e.style.pointerEvents = "none"; if (calm()) return e.remove(); e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "ease-out", fill: "forwards" }).onfinish = () => e.remove(); };
   // The second layer lies outside the tool it belongs to.
   const second = (i) => {
     if (i === at) return;
     at = i; pick = null;
-    subs.forEach((e) => e.remove()); subs = []; arc.setAttribute("d", "");
+    if (arc.getAttribute("d")) { const old = arc.cloneNode(); arc.before(old); fade(old); } subs.forEach(fade); subs = []; arc.setAttribute("d", "");
     [...box.querySelectorAll(".r1")].forEach((e, n) => { e.classList.toggle("at", n === i); if (e.hasAttribute("aria-expanded")) e.setAttribute("aria-expanded", String(n === i)); });
     if (i < 0) { say(""); return; }
     say(list[i].word);
@@ -30,10 +32,15 @@ const QuickRing = ({ h, icon, T, sheet, items, swap, change }) => {
     arc.setAttribute("d", t ? `M${p(a - t)}A${R2} ${R2} 0 ${2 * t > Math.PI ? 1 : 0} 1 ${p(a + t)}` : `M${p(a)}l.01 0`);
     subs = sub.map((o, n) => { const e = face(o, "r2"); put(e, a - t + n * step, R2); e.addEventListener("click", () => done(o)); return e; });
     box.append(...subs);
+    if (!calm()) {
+      const slow = { duration: 220, easing: "cubic-bezier(.16,.84,.3,1)" };
+      arc.animate([{ opacity: 0, transform: `translate(${Math.cos(a) * -18}px,${Math.sin(a) * -18}px)` }, { opacity: 1, transform: "none" }], slow);
+      subs.forEach((e) => e.animate([{ opacity: 0, transform: `translate(-50%, -50%) translate(${Math.cos(a) * -18}px,${Math.sin(a) * -18}px)` }, { opacity: 1, transform: "translate(-50%, -50%)" }], slow));
+    }
   };
   const over = (x, y, still) => {
     if (!box) return;
-    const f = box.getBoundingClientRect(), dx = x - f.left, dy = y - f.top, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx), gap = (p, q) => Math.abs(((p - q + Math.PI * 3) % TAU) - Math.PI);
+    const f = mid ||= box.getBoundingClientRect(), dx = x - f.left, dy = y - f.top, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx), gap = (p, q) => Math.abs(((p - q + Math.PI * 3) % TAU) - Math.PI);
     const out = d > far + 0.2; far = d; clearTimeout(rest);
     if (d < 46) { point(null); return; }
     if (subs.length && d > R + 27 && gap(a, angle(at)) < spanAt) {
@@ -42,7 +49,9 @@ const QuickRing = ({ h, icon, T, sheet, items, swap, change }) => {
     }
     point(null);
     // On its way out to the second layer the pen may pass over the next tool; it counts only when the pen stays there.
-    if (!still && out && subs.length && d > R + 3 && gap(a, angle(at)) < spanAt) { rest = setTimeout(() => over(x, y, true), 170); return; }
+    if (!still && out && subs.length && d > R + 3 && gap(a, angle(at)) < spanAt) { rest = setTimeout(() => over(x, y, true), 110); return; }
+    // At the border of two tools the one in use stays until the pen is clearly over the other.
+    if (at >= 0 && gap(a, angle(at)) < (TAU / list.length) * 0.62) return;
     if (d < R + 30) second(((Math.round(((a + Math.PI / 2) / TAU) * list.length) % list.length) + list.length) % list.length);
   };
   const point = (n) => { pick = n != null && sub[n] && subs[n] ? n : null; subs.forEach((e, k) => e.classList.toggle("at", k === pick)); if (at >= 0) say(pick == null ? list[at].word : sub[pick].word); };
@@ -92,14 +101,14 @@ const QuickRing = ({ h, icon, T, sheet, items, swap, change }) => {
     if (!box || grab || (held != null ? held !== e.pointerId : e.pointerType === "touch")) return;
     from ||= [e.clientX, e.clientY];
     if (!moved && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 8) return;
-    moved = true; over(e.clientX, e.clientY);
+    moved = true; last = [e.clientX, e.clientY]; wait ||= requestAnimationFrame(() => { wait = 0; if (box && !grab) over(last[0], last[1]); });
   }, true);
   addEventListener("pointerup", (e) => {
     if (box?._p?.id === e.pointerId) { clearTimeout(press); box._p = null; }
     if (!box || !grab || e.pointerId !== grab.id) return; const g = grab, f = box.getBoundingClientRect(), o = sheet().getBoundingClientRect(); e.stopPropagation(); shut();
     if (g.moved && g.to !== g.i) { swap(g.i, g.to); open(f.left - o.left, f.top - o.top); } else change(g.i);
   }, true);
-  addEventListener("pointerup", (e) => { if (!box || held !== e.pointerId) return; held = null; if (!moved) return; moved = false; const o = pick != null ? sub[pick] : list[at]; const f = box.getBoundingClientRect(); if (o && Math.hypot(e.clientX - f.left, e.clientY - f.top) >= 46) done(o); }, true);
+  addEventListener("pointerup", (e) => { if (!box || held !== e.pointerId) return; held = null; if (!moved) return; if (wait) { cancelAnimationFrame(wait); wait = 0; over(e.clientX, e.clientY); } moved = false; const o = pick != null ? sub[pick] : list[at]; const f = box.getBoundingClientRect(); if (o && Math.hypot(e.clientX - f.left, e.clientY - f.top) >= 46) done(o); }, true);
   addEventListener("pointercancel", (e) => {
     if (held === e.pointerId) held = null;
     if (box?._p?.id === e.pointerId) { clearTimeout(press); box._p = null; }

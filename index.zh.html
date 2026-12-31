@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AlphaBook | 手寫筆記</title>
 <meta name="description" content="像翻開一本真書的 手寫筆記。支援觸控筆與手指、快捷圓環、PDF 與三星筆記匯入，資料留在裝置上，AI 預設關閉。">
@@ -18,7 +18,7 @@
 </head><body>
 <nav><div class="w">
   <a class="brand" href="index.zh.html"><img src="logo.png" alt="" width="22" height="22">AlphaBook</a>
-  <a href="#writing">書寫</a><a href="#import">匯入</a><a href="#faq">常見問題</a><a href="app/">網頁版</a><span class="nav-sep" aria-hidden="true"></span><a href="https://hue-auo.github.io/AlphaZet/index.zh.html">AlphaZet</a><a href="https://hue-auo.github.io/index.zh.html">工作室</a><a class="lang" href="index.html" lang="en">English</a><a class="pill" href="download.zh.html">下載</a><button class="menu" type="button" aria-expanded="false">選單</button>
+  <a href="#writing">書寫</a><a href="#import">匯入</a><a href="#faq">常見問題</a><a href="app/">網頁版</a><span class="nav-sep" aria-hidden="true"></span><a href="https://hue-auo.github.io/AlphaZet/index.zh.html">AlphaZet</a><a href="https://hue-auo.github.io/index.zh.html">工作室</a><a href="https://hue-auo.github.io/launch/index.zh.html">最新發表</a><a class="lang" href="index.html" lang="en">English</a><a class="pill" href="download.zh.html">下載</a><button class="menu" type="button" aria-expanded="false">選單</button>
 </div></nav>
 
 <main id="top">
@@ -47,18 +47,19 @@
 </header>
 
 <!-- 2. 像真的書（翻頁、開闔） -->
+<section class="s" id="film"><div class="w center"><h2>30 秒介紹</h2><div class="stage"><video controls playsinline preload="none" poster="book.zh.webp"><source src="book.zh.mp4" type="video/mp4"></video></div></div></section>
 <section class="s grey" id="like-a-book"><div class="w split">
   <div>
-    <h2>闔上是封面，<br>翻開就能寫。</h2>
+    <h2>封面與翻頁，<br>如同實體筆記本。</h2>
     <p>AlphaBook 以實體筆記本的結構來整理閱讀與書寫。從封面展開內頁，以翻頁方式閱讀與書寫。</p>
-    <p>您可以依照手上的螢幕與習慣，在雙頁攤開與單頁模式之間切換；書脊與頁緣留白讓左右頁分明，翻回前幾頁對照也直覺。</p>
+    <p>您可以依照手上的螢幕與習慣，在雙頁攤開與單頁模式之間切換；書脊與頁緣留白讓左右頁分明，便於前後對照。</p>
   </div>
   <figure class="shot open"><img src="img/book-open.webp" width="1200" height="1308" alt="翻頁中的筆記" loading="lazy" decoding="async"></figure>
 </div></section>
 
 <!-- 3. 寫字的感覺（筆、快捷圓環、書寫聲音） -->
 <section class="s" id="writing"><div class="w">
-  <h2>筆就在手邊，<br>寫字有紙感。</h2>
+  <h2>多種筆具，<br>一環切換。</h2>
   <p class="lead">提供鋼筆、原子筆、螢光筆與橡皮擦等常用筆具。按住觸控筆側鍵，快捷圓環會在筆尖旁展開，移到工具上即可換筆、換色或調整粗細，每個位置都可以自訂；亦可開啟紙張書寫聲音，或在安靜場合隨時關閉。</p>
 
   <figure class="shot ring"><img src="img/book-ring.webp" width="1120" height="960" alt="快捷圓環與橡皮擦的第二層" loading="lazy" decoding="async"></figure>
@@ -68,7 +69,7 @@
 <section class="s grey" id="organize"><div class="w split flip">
   <div>
     <h2>書架、資料夾、<br>封面與紙張範本。</h2>
-    <p>所有筆記本陳列在書架上，也能放進多層資料夾依科目或專案歸類。每本筆記都可以自訂封面樣式與名稱，一眼就找得到。</p>
+    <p>所有筆記本陳列在書架上，也能放進多層資料夾依科目或專案歸類。每本筆記都可以自訂封面樣式與名稱，便於辨識。</p>
     <p>內建空白、橫線、方格、點陣等常用紙張範本，同一本筆記裡也能依頁面需要更換不同底紙。</p>
   </div>
   <figure class="shot shelf"><img src="img/book-shelf.webp" width="1600" height="930" alt="書架" loading="lazy" decoding="async"></figure>
@@ -76,12 +77,12 @@
 
 <!-- 5. 手機、平板、摺疊機 -->
 <section class="s" id="devices"><div class="w">
-  <h2>手機、平板、摺疊機，<br>各自順手。</h2>
+  <h2>手機、平板與摺疊機，<br>自動調整版面。</h2>
   <p class="lead">版面依螢幕大小與比例調整。</p>
   <div class="fit three">
     <div>
       <h3>手機</h3>
-      <p>以單頁直式為主，工具與顏色收在畫面下方，通勤或臨時記錄時單手也能切換。</p>
+      <p>採單頁直式版面，工具與顏色位於畫面下方，可單手操作。</p>
     </div>
     <div>
       <h3>平板</h3>
@@ -89,7 +90,7 @@
     </div>
     <div>
       <h3>摺疊機</h3>
-      <p>闔上時以外螢幕快速記下想法，展開後工具列與紙張依內螢幕重新排列。</p>
+      <p>外螢幕適合快速記錄，展開後版面依內螢幕重新排列。</p>
     </div>
   </div>
   <figure class="shot foldable"><img src="img/book-devices.webp" width="1800" height="693" alt="手機、摺疊機與平板的版面" loading="lazy" decoding="async"></figure>
@@ -98,7 +99,7 @@
 <!-- 6. 匯入 PDF 與三星筆記 -->
 <section class="s grey" id="import"><div class="w">
   <h2>匯入 PDF 與三星筆記。</h2>
-  <p class="lead">把現有的講義、文件與舊筆記帶進 AlphaBook，直接翻頁閱讀與批註。</p>
+  <p class="lead">將講義、文件與既有筆記匯入 AlphaBook，進行閱讀與批註。</p>
   <div class="bento">
     <div>
       <h3>匯入 PDF 與圖片</h3>
@@ -115,11 +116,11 @@
 <!-- 7. 資料留在裝置上 -->
 <section class="s" id="local-data"><div class="w">
   <h2>資料留在您的裝置上。</h2>
-  <p class="lead">不經伺服器，離線即可使用。</p>
+  <p class="lead">我們沒有伺服器，不蒐集也不保存您的資料。書寫與整理可完全離線使用。</p>
   <div class="bento">
     <div>
       <h3>免註冊、不追蹤</h3>
-      <p>打開即可建立筆記本，不要求建立帳號，也不蒐集使用行為或統計資料。</p>
+      <p>不需建立帳號，不蒐集使用行為或統計資料。</p>
     </div>
     <div>
       <h3>本機存放，隨時帶走</h3>
@@ -171,6 +172,11 @@
     <a class="more" href="https://hue-auo.github.io/index.zh.html">認識工作室</a>
   </p>
 </div></section>
+<section class="s grey" id="community"><div class="w center"><h2>參與</h2><div class="six">
+<div><h3>回報問題</h3><p>說明版本、操作步驟與結果。請勿張貼金鑰、密碼或個人資料。</p><p class="act left"><a class="more" href="https://github.com/Hue-auo/AlphaZet/issues">前往回報</a></p></div>
+<div><h3>討論</h3><p>提問、交流用法，或提出希望加入的功能。</p><p class="act left"><a class="more" href="https://github.com/Hue-auo/AlphaZet/discussions">前往討論區</a></p></div>
+<div><h3>公開套件</h3><p>在討論區分享您的 .vsix 套件。安裝他人的套件前，請先確認來源。</p><p class="act left"><a class="more" href="https://github.com/Hue-auo/AlphaZet/discussions/categories/show-and-tell">分享與瀏覽</a><a class="more" href="https://hue-auo.github.io/AlphaZet/packs.zh.html#make">製作說明</a></p></div></div>
+<p class="cap">可在 AlphaZet 內直接下載、並經掃毒與簽章的套件平台，預計於 2027 年下半年推出。</p><p class="cap">社群：<a href="https://discord.gg/Vv7RdPXV8Y">Discord</a></p></div></section>
 </main>
 
 <footer><div class="w">

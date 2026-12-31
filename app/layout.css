@@ -584,18 +584,18 @@ body.light .tourcard {
 
 .board :is(#t-add, #b-pages, #b-search, #where) { display: none !important; }
 
-.quick.round2 { position: absolute; z-index: 30; width: 0; height: 0; padding: 0; border: 0; background: none; box-shadow: none; animation: bow2 .17s cubic-bezier(.22,.8,.28,1); touch-action: none; }
+.quick.round2 { position: absolute; z-index: 30; width: 0; height: 0; padding: 0; border: 0; background: none; box-shadow: none; animation: bow2 .28s cubic-bezier(.16,.84,.3,1); touch-action: none; }
 @keyframes bow2 { from { opacity: 0; transform: scale(.8); } }
 .quick.round2 > svg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; fill: none; stroke: var(--float); stroke-linecap: round; filter: drop-shadow(0 5px 14px #0005); }
 .quick.round2 > :is(.b, .dot) { position: absolute; transform: translate(-50%, -50%); margin: 0; padding: 0; border-radius: 50%; touch-action: none; }
-.quick.round2 > .b { width: 42px; min-width: 42px; height: 42px; transition: background .12s, transform .12s; } .quick.round2 > .b svg { width: 23px; height: 23px; }
+.quick.round2 > .b { width: 42px; min-width: 42px; height: 42px; transition: background .18s, color .18s, transform .18s cubic-bezier(.2,.7,.3,1); } .quick.round2 > .b svg { width: 23px; height: 23px; }
 .quick.round2 > .b.r2 { width: 36px; min-width: 36px; height: 36px; } .quick.round2 > .b.r2 b { font-size: 13px; }
 .quick.round2 > .b, .quick.round2 > .dot { min-height: 0; } .quick.round2 > .b.width { background: none; }
 .quick.round2 > .b.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
 .quick.round2 > .b.at { background: var(--accent); color: var(--float); transform: translate(-50%, -50%) scale(1.08); }
 .quick.round2 > .dot { width: 28px; min-width: 28px; height: 28px; border: 0; background: var(--c); box-shadow: 0 0 0 1.5px color-mix(in srgb, currentColor 30%, transparent); transition: transform .12s; }
 .quick.round2 > .dot.on { box-shadow: 0 0 0 2.5px var(--float), 0 0 0 4.5px var(--accent); } .quick.round2 > .dot.at { transform: translate(-50%, -50%) scale(1.25); }
-.quick.round2 > .r2 { animation: out2 .13s ease-out backwards; } @keyframes out2 { from { opacity: 0; } }
+ @keyframes out2 { from { opacity: 0; } }
 .quick.round2 > .say1 { position: absolute; transform: translate(-50%, -50%); width: 104px; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--ink, inherit); pointer-events: none; text-shadow: 0 0 4px var(--float), 0 0 4px var(--float), 0 0 8px var(--float); }
 @media (prefers-reduced-motion: reduce) { .quick.round2, .quick.round2 > .r2 { animation: none; } }
 

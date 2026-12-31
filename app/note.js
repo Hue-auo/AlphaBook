@@ -237,15 +237,21 @@
     const left = {};
     for (const nid of ids) {
       const rec = pending[nid];
+      if (!rec || typeof rec !== "object") continue;
       try {
-        for (const pg of rec.pages || []) {
-          const cur = await store.page(nid, pg.id).catch(() => null);
+        const curN = await store.note(nid);
+        if (!curN) continue;
+        if (rec.note && (rec.note.id !== nid || (curN.kind || "") !== (rec.note.kind || ""))) continue;
+        if (curN.trash && !rec.note?.trash) continue;
+        const noteNewer = !!(rec.note && (curN.updated || 0) < (rec.note.updated || 0));
+        const allowed = new Set(noteNewer ? (rec.note.pages || []) : (curN.pages || []));
+        const gone = new Set(noteNewer ? (rec.note.gonePages || []) : (curN.gonePages || []));
+        for (const pg of Array.isArray(rec.pages) ? rec.pages : []) {
+          if (!pg || typeof pg.id !== "string" || !allowed.has(pg.id) || gone.has(pg.id)) continue;
+          const cur = await store.page(nid, pg.id);
           if (!cur || (cur.at || 0) < (pg.at || 0)) await store.savePage(nid, pg);
         }
-        if (rec.note) {
-          const curN = await store.note(nid).catch(() => null);
-          if (!curN || (curN.updated || 0) < (rec.note.updated || 0)) await store.saveNote(rec.note);
-        }
+        if (noteNewer) await store.saveNote(rec.note);
       } catch {
         left[nid] = rec;
       }
@@ -557,8 +563,8 @@
     pdfRoot.replaceChildren();
   };
   addEventListener("pointerdown", (e) => {
-    if (pdfRoot.childElementCount && !pdfRoot.contains(e.target)) clearPdf();
-  }, true);
+    if (pdfRoot.childElementCount && !pdfRoot.contains(e.target) && cur?.kind !== "pdf") clearPdf();
+  });
   addEventListener("keydown", (e) => {
     if (e.key === "Escape" && pdfMark && pdfRoot.childElementCount && !quickRing.on && !pop && !$(".veil")) { e.stopImmediatePropagation(); clearPdf(); }
   }, true);
@@ -616,11 +622,18 @@
   const startPdf = (q0, pid, ptype, ev, fallbackClient) => {
     const pm = ensurePdfMark();
     if (!pm) return false;
-    const c = { kind: "pdf", type: ptype, id: pid, p: q0.p, i: q0.i, q: q0, moved: false, ready: false, up: false };
+    const c = { kind: "pdf", type: ptype, id: pid, p: q0.p, i: q0.i, q: q0, moved: false, ready: false, up: false, dead: false };
     cur = c;
     const done = (ok) => {
-      if (ok) { c.ready = true; if (c.up) pdfMark?.up?.(c.p, c.q.x, c.q.y); return; }
+      if (c.dead || pdfMark !== pm) { if (cur === c) cur = null; return; }
+      if (ok) {
+        c.ready = true;
+        if (c.moved) pm.move(c.p, c.q.x, c.q.y);
+        if (c.up) pm.up(c.p, c.q.x, c.q.y);
+        return;
+      }
       if (cur === c) cur = null;
+      if (pdfRoot.childElementCount) clearPdf();
       if (fallbackClient && !c.moved && note && pages.has(q0.p.id)) textAt(q0, null, fallbackClient);
     };
     const res = pm.down(q0.p, q0.x, q0.y, ev);
@@ -629,7 +642,7 @@
       return true;
     }
     if (res) { c.ready = true; return true; }
-    if (cur === c) cur = null;
+    done(false);
     return false;
   };
   const one = (c, s) => { if (s._edit) return; if (pourer && s.pk?.p === "text" && !s.pk.t && !s._heal && pourer.formulas(s)) { const p = note && [...pages.values()].find((q) => q.items[s.id] === s); if (p) pourer.heal(p, s); } if (s.t === "i" && !s.f) return; return one0(c, s); }, one0 = (c, s) => (s.t === "h" ? markPainter?.draw(c, { items: [s] }) : Ink.item(c, s, s.t === "i" ? picture(s.f) : null));
@@ -712,6 +725,7 @@
         $("#markit")?.classList.toggle("on", note.marks[note.pages[n]] != null);
         document.querySelectorAll(".thumb").forEach((e, i) => e.classList.toggle("on", i === n));
         showWherePill();
+        if (!flip) warmRest();
       }
       air?.look();
     };
@@ -739,6 +753,39 @@
   const tintNow = () => (note && pages.get(note.pages[Math.min(nowPage(), note.pages.length - 1)])?.tint) || Ink.TINT.cream;
   const book = Book.create({ stage, dpr: () => Math.min(D, 2), reduced: still2, shade: () => ({ paper: tintNow() }) });
   const bookish = () => !isBoard() && layoutObj.mode !== "vertical" && z <= bounds().home * 1.08 && !still2();
+  let warmId = 0, warmIdle = false;
+  const cancelWarm = () => {
+    if (!warmId) return;
+    if (warmIdle && typeof cancelIdleCallback === "function") cancelIdleCallback(warmId);
+    else clearTimeout(warmId);
+    warmId = 0; warmIdle = false;
+  };
+  const warmRest = () => {
+    cancelWarm();
+    if (!note || isBoard() || document.hidden || flip || !bookish()) return;
+    const who = note;
+    const run = () => {
+      warmId = 0; warmIdle = false;
+      if (note !== who || isBoard() || document.hidden || flip || cur || fingers.size || crisp || !bookish()) return;
+      const s = layoutObj.rects[nowPage()]?.slot;
+      if (s == null) return;
+      for (const si of [s + 1, s - 1]) {
+        const sl = layoutObj.slots[si];
+        if (!sl) continue;
+        for (const i of sl.pages) {
+          const p = pages.get(note.pages[i]);
+          if (p && !p.board) sheet(p);
+        }
+      }
+    };
+    if (typeof requestIdleCallback === "function") {
+      warmIdle = true;
+      warmId = requestIdleCallback(run, { timeout: 350 });
+    } else {
+      warmIdle = false;
+      warmId = setTimeout(run, 180);
+    }
+  };
   // Where a page lies when its opening is in the middle of the view.
   const leaf = (i) => {
     const p = pages.get(note.pages[i]), q = pageRect(i);
@@ -776,6 +823,18 @@
   };
   // The finger holds the outer corner; the leaf follows a little faster than the finger, as its other side has twice the way.
   let flip = null, flipSeq = 0;
+  const settleFlip = (v = 0) => {
+    if (!flip || flip.ending) return;
+    const g = flip; g.ending = true;
+    g.turned = !!g.t.end(g.fresh ? 0 : v);
+    if (g.turned) g.land();
+  };
+  const finishFlip = () => {
+    if (!flip) return;
+    const g = flip; flip = null;
+    if (g.ending) { if (g.turned) g.land(); book.stop(); }
+    else g.t.cancel();
+  };
   // Behind the last page lies a new one: it becomes part of the note when the leaf is turned.
   const newLeaf = () => {
     const i = nowPage(), a = leaf(i), o = pages.get(note.pages[note.pages.length - 1]), p = Ink.page(o?.bg ? "blank" : o?.paper, o?.size && !o.bg ? o.size : Ink.A4, o?.tint || Ink.TINT.cream);
@@ -797,7 +856,8 @@
         if (o.page) { pages.set(pid, o.page); note.pages.push(pid); touch(o.page); layout(); setTimeout(() => note === who && side(), 420); }
         const idx = pid == null ? -1 : note.pages.indexOf(pid); if (idx >= 0) layPage(idx);
       };
-      g.t.done.then((ok) => { if (flip === g) flip = null; if (ok) g.land(); if (o.page && !g.landed) cache.delete(o.page.id); });
+      cancelWarm();
+      g.t.done.then((ok) => { if (flip === g) flip = null; if (ok) g.land(); if (o.page && !g.landed) cache.delete(o.page.id); if (!flip && note === who) warmRest(); });
     }
     const q = flip.rect, way = Math.max(0, -dx * flip.dir), cy = flip.low ? q.y + q.h : q.y, up2 = Math.min(q.h * 0.09, way * 0.3) * (flip.low ? -1 : 1);
     flip.t.move(flip.dir > 0 ? q.x + q.w - way * (flip.fresh ? 1.1 : 1.9) : q.x + way * 1.9, cy + up2 + dy * 0.6);
@@ -805,20 +865,22 @@
     return true;
   };
   const leafTo = (i) => {
+    if (flip?.ending) finishFlip();
     const from = layoutObj.rects[nowPage()]?.slot, to = layoutObj.rects[i]?.slot;
     if (from == null || to == null || from === to || !bookish() || flip || !W) return false;
     const o = leaves(from, to);
     if (!(o.dir > 0 || o.single ? (o.dir > 0 ? o.from.right : o.to.right) : o.from.left)) return false;
+    cancelWarm();
     const seq = ++flipSeq, who = note, pid = note?.pages[i];
-    book.play(o);
+    book.play(o).then(() => { if (!flip && note === who) warmRest(); });
     if (flipSeq === seq && note === who && pid != null) layPage(i);
     return true;
   };
   const go = (i, plain) => {
     if (isBoard()) { if (!plain) board.home(); return; }
     if (!plain && leafTo(i)) return;
+    if (flip) finishFlip();
     ++flipSeq;
-    if (flip) { flip.t.cancel(); flip = null; }
     book.stop();
     const cam = ZoomEngine.focusPage(layoutObj, i, z, W, H, roof);
     sx = cam.sx; sy = cam.sy;
@@ -995,9 +1057,15 @@
     if (isBoard()) { board.pan(dx, dy); return; }
     if (!pull) pull = { on: atEnd(), n: 0 };
     const v = layoutObj.mode === "vertical", was = pull.n;
-    if (!v && (flip && !flip.ending || !flip && (!pull.on || layoutObj.mode === "horizontal" || (pull.dx || 0) + dx > 0) && !pull.n) && bookish()) {
+    if (!v && (flip && !flip.ending || (!flip || flip.ending) && (!pull.on || layoutObj.mode === "horizontal" || (pull.dx || 0) + dx > 0) && !pull.n) && bookish()) {
       pull.dx = (pull.dx || 0) + dx; pull.dy = (pull.dy || 0) + dy;
-      if (!flip && Math.abs(pull.dx) < 5) return;
+      if ((!flip || flip.ending) && Math.abs(pull.dx) < 5) return;
+      if (flip?.ending) {
+        const from = layoutObj.rects[nowPage()]?.slot ?? 0, to = from + (pull.dx < 0 ? 1 : -1);
+        const more2 = to >= layoutObj.slots.length && layoutObj.mode === "horizontal" && pull?.on && !read;
+        if (to < 0 || (to >= layoutObj.slots.length && !more2)) return;
+        finishFlip();
+      }
       if (flipTo(pull.dx, pull.dy, pull.y ?? H * 0.75)) return;
       pull.dx = 0; pull.dy = 0;
     }
@@ -1028,10 +1096,12 @@
       flick = null; dropPull();
       return true;
     }
-    if (flip && !flip.ending) {
-      const v = flick && e.timeStamp - flick[2] < 80 ? flick[0] / 12 : 0;
-      const g = flip; g.ending = true; dropPull(); flick = null; swipeStart = null;
-      if (e.type !== "pointerup") g.t.cancel(); else if (g.t.end(g.fresh ? 0 : v)) g.land();
+    if (flip) {
+      if (!flip.ending) {
+        const v = flick && e.timeStamp - flick[2] < 80 ? flick[0] / 12 : 0;
+        settleFlip(v);
+      }
+      dropPull(); flick = null; swipeStart = null;
       return true;
     }
     // An enlarged page is turned by drawing well past its edge.
@@ -1069,14 +1139,14 @@
   const down = (e) => {
     if (e.target !== live) return;
     if (e.pointerType === "touch" && (cur?.type === "pen" || cur?.type === "mouse" || performance.now() - lastPen < 350 || ZoomEngine.isPalm(e, performance.now() - lastPen < 1500))) return;
-    shut(); shutRing(); stopAnim(); $(".pastehere")?.remove();
+    cancelWarm(); shut(); shutRing(); stopAnim(); $(".pastehere")?.remove();
     const [X, Y] = spot(e);
     if (e.pointerType === "mouse" && e.button === 2) { if (!read && !desk && plan.has("rightClick")) quick(X, Y); return; }
     if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1) return;
     if (e.pointerType === "mouse") {
       clearTimeout(rest); tap = null;
-      if (flip) { flip.t.cancel(); flip = null; }
-      book.stop(); dropPull(); pinch = null; twist = null; deaf = false; fingers.clear(); swipeStart = null; flick = null;
+      if (flip?.ending) finishFlip(); else if (flip) settleFlip(0); else book.stop();
+      dropPull(); pinch = null; twist = null; deaf = false; fingers.clear(); swipeStart = null; flick = null;
       if (cur?.type === "touch") {
         cancelAnimationFrame(cur.f); clearTimeout(hold);
         if (cur.kind === "erase" && (cur.add.length || cur.drop.length)) {
@@ -1466,8 +1536,11 @@
     if (c.kind === "pdf") {
       if (e.type === "pointerup") {
         const [X, Y] = spot(e), q2 = hit(X, Y);
-        pdfMark?.up(q2 ? q2.p : c.p, q2 ? q2.x : c.q.x, q2 ? q2.y : c.q.y);
+        if (q2) { c.p = q2.p; c.q = q2; }
+        c.up = true;
+        if (c.ready) pdfMark?.up(c.p, c.q.x, c.q.y);
       } else {
+        c.dead = true;
         clearPdf();
       }
       return;
@@ -1537,10 +1610,20 @@
   Sound.tie(live, () => ((cur?.kind === "ink" && cur.s.k !== "tape") || cur?.kind === "erase" ? (rec.on ? null : { kind: cur.kind === "erase" ? "eraser" : cur.s.k, paper: mem.npGrain || "plain" }) : null));
   live.addEventListener("contextmenu", (e) => e.preventDefault());
   for (const t of ["touchstart", "touchmove"]) live.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+  window.addEventListener("touchstart", cancelWarm, { capture: true, passive: true });
   // A finger whose end was never told (a system gesture, a window in front) must not keep the next one from working.
+  let touchClean = 0;
+  window.addEventListener("touchstart", () => { clearTimeout(touchClean); touchClean = 0; }, { capture: true, passive: true });
   for (const t of ["touchend", "touchcancel"]) window.addEventListener(t, (e) => {
     if (e.touches.length) return;
-    setTimeout(() => { if (!fingers.size || cur?.type === "touch") return; clearTimeout(rest); fingers.clear(); pinch = null; twist = null; deaf = false; tap = null; swipeStart = null; flick = null; dropPull(); if (flip && !flip.ending) { flip.t.cancel(); flip = null; } draw(); }, 60);
+    clearTimeout(touchClean);
+    touchClean = setTimeout(() => {
+      touchClean = 0;
+      if (!fingers.size || cur?.type === "touch") return;
+      clearTimeout(rest); fingers.clear(); pinch = null; twist = null; deaf = false; tap = null; swipeStart = null; flick = null; dropPull();
+      if (flip && !flip.ending) settleFlip(0);
+      if (!flip) draw();
+    }, 60);
   }, true);
   stage.addEventListener("wheel", (e) => {
     if (desk) return;
@@ -2136,9 +2219,12 @@
       try {
         const m = await store.note(n.id);
         if (!m || m.trash || m.kind) return;
+        const copied = new Set();
         for (const o of snaps) {
           const p = { ...o, id: Ink.id() };
-          for (const f of new Set([p.bg?.f, ...Object.values(p.items).map((s) => s.f)].filter(Boolean))) {
+          for (const f of [p.bg?.f, ...Object.values(p.items).map((s) => s.f)]) {
+            if (!f || copied.has(f)) continue;
+            copied.add(f);
             const b = await store.file(n0.id, f);
             if (b) await store.putFile(m.id, f, b);
           }
@@ -2755,7 +2841,7 @@
   };
   window.penButton = (on, x, y) => { side2.native = true; const o = stage.getBoundingClientRect(); penButton(!!on, x == null ? null : x - o.left, y == null ? null : y - o.top); };
   // Squeeze and double tap of a pen that reports them itself.
-  window.penGesture = (kind, x, y) => { side2.native = true; clearTimeout(side2.t); side2.down = side2.last = 0; const o = stage.getBoundingClientRect(); penAct(kind === "double" ? "double" : "single", x == null ? null : x - o.left, y == null ? null : y - o.top); };
+  window.penGesture = (kind, x, y) => { side2.native = true; clearTimeout(side2.t); side2.down = side2.last = 0; if (easel.press(kind === "double" ? "double" : "single")) return; const o = stage.getBoundingClientRect(); penAct(kind === "double" ? "double" : "single", x == null ? null : x - o.left, y == null ? null : y - o.top); };
   for (const t of ["pointermove", "pointerdown", "pointerup", "pointercancel"]) window.addEventListener(t, (e) => {
     if (e.pointerType !== "pen") return;
     if (t === "pointercancel") { clearTimeout(side2.t); side2.down = side2.last = 0; side2.used = false; return; }
@@ -2937,7 +3023,7 @@
   const words = Words({ paper: () => paperHost, extras: () => extras, T, h, btn, icon, menu: (...a) => menu(...a), shut: () => shut(), row, say, oops, pick, give: (...a) => give(...a), store, app, fill1, ask, formula, figures: () => figures, figureRows, hasTex: async () => true, needTex: async () => !packs || packs.need("latex"),
     close: () => { openTabs = []; return library(); }, go: (id) => openNote(id), closeTab: async (id) => { const me = words.live?.note.id === id; openTabs = openTabs.filter((t) => t.id !== id); if (!me) return words.live?.retab(); if (openTabs.length) await openNote(openTabs.at(-1).id); else await words.live.leave(); } });
   const painter = Easel({ materials: () => materials, T, h, btn, icon, menu: (...a) => menu(...a), shut: () => shut(), row, say, oops, pick, give: (...a) => give(...a), store, mem, app, fill1, ask, sure, PC, close: () => library() });
-  const easel = { open: painter.open, SIZES: painter.SIZES, get live() { return painter.live || words.live; } };
+  const easel = { open: painter.open, SIZES: painter.SIZES, press: (k) => painter.press(k), get live() { return painter.live || words.live; } };
   const createText = async (title, doc) => { const [n] = Store.newNote(title || today(), folderId ? Folders.pathName(folders, folderId) : ""); n.folderId = folderId || null; words.make(n, doc); await store.saveNote(n); await openNote(n.id); return n.id; };
   const newArt = (title, o) => {
     const fPath = folderId ? Folders.pathName(folders, folderId) : "";
@@ -3074,11 +3160,14 @@
     const next = updateDevice();
     if (!note) return;
     const curIdx = nowPage();
-    const oldW = W, oldH = H, oldLayout = layoutObj;
+    const oldW = W, oldH = H, oldZ = z, oldLayout = layoutObj;
+    const oldCx = oldW > 0 && oldZ > 0 ? (sx + oldW / 2) / oldZ : 0;
+    const oldCy = oldH > 0 && oldZ > 0 ? (sy + oldH / 2) / oldZ : 0;
     const wasFit = !isBoard() && Math.abs(z - ZoomEngine.zoomBounds(oldLayout, curIdx, oldW || 800, oldH || 600, prev === "phone" ? 10 : 18).home) < 0.08;
     let modeChanged = false;
     if (prev !== next) {
       shutRing();
+      if (pdfRoot.childElementCount) clearPdf();
       if (!canPaperType() && paperText?.on) placeText(true);
       app.classList.toggle("bare", next === "phone" || mem.npSide !== "1" || isBoard());
       placeBars();
@@ -3092,12 +3181,27 @@
     const sheetEl = $(".sheet");
     const resized = !!(sheetEl && (W !== sheetEl.clientWidth || H !== sheetEl.clientHeight));
     if (resized || modeChanged) {
+      if (pdfRoot.childElementCount) clearPdf();
       fit();
-      if (wasFit || modeChanged) {
+      if (modeChanged) {
         wide(curIdx);
+        go(curIdx, true);
+      } else if (wasFit) {
+        wide(curIdx);
+        if (layoutObj.mode !== "vertical" || oldW <= 0 || oldH <= 0) {
+          go(curIdx, true);
+        } else {
+          sx = oldCx * z - W / 2;
+          sy = oldCy * z - H / 2;
+          limit();
+        }
       } else if (!isBoard()) {
         const b = bounds(curIdx);
         z = Ink.clamp(z, b.min, b.max);
+        if (oldW > 0 && oldH > 0 && oldZ > 0) {
+          sx = oldCx * z - W / 2;
+          sy = oldCy * z - H / 2;
+        }
         limit();
       }
       if (ruler) {
@@ -3117,6 +3221,7 @@
     for (const t of [rest, hold, wait, side2.t]) clearTimeout(t);
     fresh = []; side2.down = side2.last = 0; cancelAnimationFrame(shines); shines = 0; glow.length = 0;
     if (cur) { cancelAnimationFrame(cur.f); cur = null; dry(); }
+    cancelWarm();
     clearPdf(true);
     fingers.clear(); pinch = null; flick = null; swipeStart = null; dropPull();
     if (flip) { flip.t.cancel(); flip = null; }
@@ -3145,12 +3250,11 @@
     if (cover && t.getBoundingClientRect().top < innerHeight) {
       const [e, air2] = inAir();
       t.style.opacity = "0";
-      const end = () => { t.style.opacity = ""; e.remove(); };
-      air2.close({ cover, page: f.page, at: boxOf(t), rect: f.rect, desk: "", hold: 150 }).then(end, end);
-      // The drawn book comes to rest first, then the real one takes its place without a jump.
-      setTimeout(() => { t.style.opacity = ""; }, 520);
-      e.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 560, duration: 110, fill: "forwards", easing: "linear" });
-      setTimeout(() => air2.stop(), 4000);
+      const end = () => { air2.stop(); t.style.opacity = ""; requestAnimationFrame(() => { e.remove(); cover.width = 0; f.page.width = 0; }); };
+      flyBook(e, { cover, page: f.page, at: boxOf(t), rect: f.rect, tint: f.tint, open: false }).then(end, end);
+    } else if (f) {
+      if (cover) cover.width = 0;
+      f.page.width = 0;
     }
   };
 
@@ -3277,7 +3381,7 @@
     },
     png: async (n) => { const n0 = note; if (!n0) return; try { const [c] = await shots([n0.pages[n - 1]], n0); if (!c) return; try { const b = await blobOf(c); if (b && note === n0) give(b, `${n0.title} ${n}.png`); } finally { c.width = 0; } } catch (e) { oops(e); } },
     backup: () => Paper.zip(note, pages, store).then((f) => give(f, `${note.title}.noteplus`)).catch(oops),
-    canScan: () => !!window.Scan, scan: async (at2) => { const [f] = await pick("image/*", false, true); if (f) window.Scan.open(f, { T, done: (b) => pagesOf([new File([b], "scan.jpg", { type: "image/jpeg" })], at2), cancel: () => {} }); },
+    canScan: () => typeof Scan !== "undefined", scan: async (at2) => { const [f] = await pick("image/*", false, true); if (f) Scan.open(f, { T, done: (b) => pagesOf([new File([b], "scan.jpg", { type: "image/jpeg" })], at2), cancel: () => {} }); },
     lefty: setLeft,
     goTo: () => $("#where")?.click(),
     trash: async () => { note.trash = Date.now(); touch(); await closeNote(); say(T("已移到垃圾桶", "Moved to the bin")); },
@@ -3570,14 +3674,40 @@
     const c = document.createElement("canvas"), k = Math.min(devicePixelRatio || 1, 1.5);
     c.width = Math.max(1, Math.round(f.rect.w * k)); c.height = Math.max(1, Math.round(f.rect.h * k));
     c.getContext("2d").drawImage(f.img, 0, 0, c.width, c.height);
-    return { page: c, rect: { ...f.rect, x: f.rect.x + o.left, y: f.rect.y + o.top } };
+    return { page: c, rect: { ...f.rect, x: f.rect.x + o.left, y: f.rect.y + o.top }, tint: tintNow() };
   };
+  const flyBook = (e, { cover, page, at, rect, tint, open }) => new Promise((done) => {
+    if (!(rect.w > 0 && rect.h > 0 && at.w > 0 && at.h > 0)) { done(); return; }
+    const paper = tint || Ink.TINT.cream || "#f6f1e6";
+    const dx = at.x - rect.x, dy = at.y - rect.y, sx = at.w / rect.w, sy = at.h / rect.h;
+    const closedT = `translate3d(${dx}px,${dy}px,0) scale3d(${sx},${sy},${sx})`, openT = "translate3d(0,0,0) scale3d(1,1,1)";
+    const wrap = h("div", { style: "position:fixed;inset:0;perspective:2600px;perspective-origin:50% 50%;pointer-events:none" });
+    const bk = h("div", { style: `position:fixed;left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px;transform-origin:0 0;transform-style:preserve-3d;will-change:transform` });
+    page.style.cssText = "width:100%;height:100%;display:block";
+    cover.style.cssText = "width:100%;height:100%;display:block";
+    const pg = h("div", { style: `position:absolute;inset:0;background:${paper};box-shadow:0 10px 28px rgba(0,0,0,.18);transform:translateZ(-2px)` }, page);
+    const leaf2 = h("div", { style: "position:absolute;inset:0;transform-origin:0 50%;transform-style:preserve-3d;will-change:transform,opacity" });
+    const front = h("div", { style: `position:absolute;inset:0;background:${paper};backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translateZ(1px)` }, cover);
+    const inside = h("div", { style: `position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.05),rgba(0,0,0,.09) 86%,rgba(0,0,0,.15)),${paper};backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg) translateZ(1px)` });
+    leaf2.append(front, inside);
+    bk.append(pg, leaf2);
+    wrap.append(bk);
+    e.append(wrap);
+    const dur = 620, ease = "cubic-bezier(.22,.82,.25,1)";
+    const a1 = bk.animate([{ transform: open ? closedT : openT }, { transform: open ? openT : closedT }], { duration: dur, easing: ease, fill: "forwards" });
+    const a2 = leaf2.animate([{ transform: open ? "rotateY(0deg)" : "rotateY(-178deg)" }, { transform: open ? "rotateY(-178deg)" : "rotateY(0deg)" }], { duration: dur, easing: ease, fill: "forwards" });
+    const a3 = leaf2.animate(open ? [{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.9 }, { opacity: 0, offset: 1 }] : [{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 1 }], { duration: dur, easing: "linear", fill: "forwards" });
+    let fin = false;
+    const stop2 = () => { if (fin) return; fin = true; clearTimeout(t); done(); };
+    const t = setTimeout(stop2, dur + 200);
+    Promise.all([a1.finished, a2.finished, a3.finished]).then(stop2, stop2);
+  });
   const openBook = async (id, tileEl, face) => {
     const locked = canLock() && notes.find((n) => n.id === id)?.lock;
     const cover = locked || still2() || document.hidden ? null : asCanvas(face || tileEl), at2 = cover && boxOf(tileEl);
     if (!cover || !at2.w || !at2.h) { if (cover) cover.width = 0; return openNote(id); }
     const [e, air2] = inAir(), shut2 = h("div", { class: "air-cover", style: `left:${at2.x}px;top:${at2.y}px;width:${at2.w}px;height:${at2.h}px` }, cover);
-    e.append(shut2);
+    e.append(h("style", {}, ".easel .stage{visibility:hidden!important}"), shut2);
     stage.style.opacity = "0";
     let f = null, stopT = 0;
     const end = () => { clearTimeout(stopT); air2.stop(); stage.style.opacity = ""; e.remove(); cover.width = 0; if (f?.page) f.page.width = 0; };
@@ -3586,14 +3716,29 @@
       await new Promise((ok) => { let n = 0, was = 0, done = false; const t0 = performance.now(), tick = (t) => { if (done) return; n = was && t - was < 34 ? n + 1 : 0; was = t; if (n > 1 || performance.now() - t0 > 450) { done = true; ok(); } else requestAnimationFrame(tick); }; requestAnimationFrame(tick); setTimeout(() => { if (!done) { done = true; ok(); } }, 700); });
       f = !document.hidden && note?.id === id && !easel.live && !isBoard() && pageNow();
       if (!f) {
-        const c = easel.live && $(".easel .stage"), o = c && c.getBoundingClientRect();
+        if (easel.live) {
+          const c = $(".easel .stage"), o = c && c.getBoundingClientRect();
+          if (o && o.width > 0 && o.height > 0 && !document.hidden) {
+            const tx = at2.x + at2.w / 2 - o.left - o.width / 2, ty = at2.y + at2.h / 2 - o.top - o.height / 2, sc = Math.min(at2.w / o.width, at2.h / o.height);
+            const a = c.animate([{ transform: `translate3d(${tx}px,${ty}px,0) scale(${sc})` }, { transform: "translate3d(0,0,0) scale(1)" }], { duration: 300, easing: "cubic-bezier(.22,.8,.28,1)", fill: "both" });
+            a.finished.finally(() => a.cancel()).catch(() => {});
+          }
+        } else if (isBoard() && !document.hidden) {
+          const o = stage.getBoundingClientRect();
+          if (o.width > 0 && o.height > 0) {
+            const tx = at2.x + at2.w / 2 - o.left - o.width / 2, ty = at2.y + at2.h / 2 - o.top - o.height / 2, sc = Math.min(at2.w / o.width, at2.h / o.height);
+            const a = stage.animate([{ transform: `translate3d(${tx}px,${ty}px,0) scale(${sc})`, opacity: 0 }, { transform: "translate3d(0,0,0) scale(1)", opacity: 1 }], { duration: 280, easing: "cubic-bezier(.22,.8,.28,1)", fill: "both" });
+            a.finished.finally(() => a.cancel()).catch(() => {});
+          }
+        }
         end();
-        if (o && o.width > 0 && o.height > 0 && !document.hidden) c.animate([{ transform: `translate(${at2.x + at2.w / 2 - o.left - o.width / 2}px,${at2.y + at2.h / 2 - o.top - o.height / 2}px) scale(${at2.w / o.width})`, opacity: 0.4 }, { transform: "none", opacity: 1 }], { duration: 360, easing: "cubic-bezier(.22,.8,.28,1)" });
         return;
       }
-      requestAnimationFrame(() => requestAnimationFrame(() => shut2.remove()));
-      stopT = setTimeout(() => air2.stop(), 4000);
-      air2.open({ cover, page: f.page, at: at2, rect: f.rect, desk: "" }).then(end, end);
+      shut2.remove();
+      await flyBook(e, { cover, page: f.page, at: at2, rect: f.rect, tint: f.tint, open: true });
+      stage.style.opacity = "";
+      await new Promise((r) => requestAnimationFrame(r));
+      end();
     } catch (x) {
       end();
       throw x;
@@ -3854,7 +3999,7 @@
     ["board", null, T("無邊際白板", "Endless board"), () => createBoard()], ["folder", "folderPlus", T("資料夾", "Folder"), newFolderDialog], ["import", "file", T("匯入", "Import"), () => bringIn()], digest && ["digest", "spark", T("整理文件", "Note of a file"), async () => { const l = await pick("application/pdf,image/*," + extras.DOCS); if (!l.length) return;
       if (DOCS1.test(l[0].name)) return readOnly(l).catch(oops);
       await create(l[0].name.replace(/\.[^.]+$/, "")); const first = note?.pages[0]; await putIn(l, { plain: true }); if (!note) return; if (note.pages.length > 1 && !Object.keys(pages.get(first)?.items || {}).length && !pages.get(first)?.bg) { note.pages = note.pages.filter((p) => p !== first); note.gonePages = [...(note.gonePages || []), first]; pages.delete(first); layout(); go(0, true); touch(); side(); } await flush(); digest.open(note); }], ["paint", "brush2", T("影像繪圖", "Painting"), artMenu],
-    matchMedia("(pointer:coarse)").matches && ["photo", "camera", T("拍照", "Photo"), photo], SdocxImport.bookApp() && ["samsung", "samsung", T("三星筆記", "Samsung Notes"), fromSamsung]].filter(Boolean);
+    matchMedia("(pointer:coarse)").matches && ["photo", "camera", T("拍照", "Photo"), photo], ["scan", "scan", T("掃描文件", "Scan"), scanNew], SdocxImport.bookApp() && ["samsung", "samsung", T("三星筆記", "Samsung Notes"), fromSamsung]].filter(Boolean);
   const addMenu = (b) => {
     const all = NEW(), was = safeJson(mem.npAdd, {}), known = (l) => (Array.isArray(l) ? l.filter((k) => all.some((x) => x[0] === k)) : []);
     let order = [...new Set([...known(was.order), ...all.map((x) => x[0])])], off = new Set(known(was.off)), editing = false, g = null;
@@ -3886,6 +4031,7 @@
   // The guide is opened by the reader: it shows the tools on a note of its own.
   const guide = async () => { await create(T("使用教學", "Guide")); setTimeout(() => note && tour.start(), 500); };
 
+  const scanNew = async () => { const [f] = await pick("image/*", false, matchMedia("(pointer:coarse)").matches); if (f) Scan.open(f, { T, done: async (b) => { await create(`${T("掃描", "Scan")} ${today()}`); if (note) await putIn([new File([b], "scan.jpg", { type: "image/jpeg" })]); }, cancel: () => {} }); };
   const photo = () => { const i = h("input", { type: "file", accept: "image/*", capture: "environment" }); i.onchange = async () => { if (i.files.length) { await create(); await putIn([...i.files]); } }; i.click(); };
   const startTyping = () => { if (!pcPaper() || !note || read) return; setTool("text"); const p = pages.get(note.pages[nowPage()]); if (p && !p.bg && !isBoard()) paperText.open(p, { flow: true }).catch(oops); };
   const create = async (title) => {
@@ -3897,6 +4043,8 @@
       await (at2 ? openBook(n.id, at2, made2) : openNote(n.id)); if (!title) startTyping(); } catch (e) { oops(e); }
   };
   const createBoard = async (title) => {
+    shut();
+    const at2 = $(".makenew"), at = at2 && boxOf(at2);
     const fPath = folderId ? Folders.pathName(folders, folderId) : "";
     const pPaper = "dots";
     const [n, p] = Store.newNote(title || today(), fPath, { paper: pPaper, tint: habit.tint, size: Ink.A4, cover: null });
@@ -3909,8 +4057,31 @@
     try {
       await store.savePage(n.id, p);
       await store.saveNote(n);
+      // Wait for the "new" menu fade-out to finish before showing the board.
+      await new Promise((r) => requestAnimationFrame(r));
+      const menuAnims = (document.getAnimations?.() || []).filter((a) => {
+        const el = a.effect?.target;
+        return el && el !== stage && !stage.contains(el) && a.playState === "running";
+      });
+      if (menuAnims.length) {
+        await Promise.race([Promise.allSettled(menuAnims.map((a) => a.finished)), new Promise((r) => setTimeout(r, 280))]);
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      const grow = !still2() && !document.hidden && at && at.w > 0 && at.h > 0;
+      if (grow) stage.style.opacity = "0";
       await openNote(n.id); if (pcPaper()) setTool("text");
-    } catch (e) { oops(e); }
+      if (grow) {
+        const o = stage.getBoundingClientRect();
+        if (o.width > 0 && o.height > 0 && !document.hidden) {
+          const tx = at.x + at.w / 2 - o.left - o.width / 2, ty = at.y + at.h / 2 - o.top - o.height / 2, sc = Math.min(at.w / o.width, at.h / o.height);
+          const a = stage.animate([{ transform: `translate3d(${tx}px,${ty}px,0) scale(${sc})`, opacity: 0 }, { transform: "translate3d(0,0,0) scale(1)", opacity: 1 }], { duration: 280, easing: "cubic-bezier(.22,.8,.28,1)", fill: "both" });
+          stage.style.opacity = "";
+          a.finished.finally(() => a.cancel()).catch(() => {});
+        } else {
+          stage.style.opacity = "";
+        }
+      }
+    } catch (e) { stage.style.opacity = ""; oops(e); }
   };
   const bringIn = async () => {
     let l = await pick(".sdocx,.pdf,.noteplus,.xopp,.zip,image/*,application/pdf" + (extras && plan.has("officeDocs") ? "," + extras.DOCS : ""));

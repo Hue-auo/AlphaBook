@@ -20,12 +20,26 @@ const Easel = (c) => {
   const hex = (q) => "#" + q.map((v) => Math.round(v).toString(16).padStart(2, "0")).join(""), rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
   const hsv = ([r, g, b]) => { r /= 255; g /= 255; b /= 255; const m = Math.max(r, g, b), d = m - Math.min(r, g, b); return [d ? 60 * (m === r ? ((g - b) / d + 6) % 6 : m === g ? (b - r) / d + 2 : (r - g) / d + 4) : 0, m ? d / m : 0, m]; }, unhsv = ([H, s, v]) => [5, 3, 1].map((n) => { const k = (n + H / 60) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))); });
 
+  let pencil = null;
   let live = null;
   const open = async (note) => {
     await parts(); const TL = PaintTools, savedOwn = (() => { try { return JSON.parse(mem.npEasel || "{}"); } catch { return {}; } })(), own = { size: {}, op: {}, brush: "ink_g", smudge: "", eraser: "", color: "#1d2530", recent: [], mine: [], ...savedOwn }, keepOwn = () => { try { mem.npEasel = JSON.stringify(own); } catch {} };
     let doc = null; if (note.paint) { const b = await store.file(note.id, note.paint); if (!b) throw new Error(T("這台裝置沒有這幅圖的檔案，請先同步", "The file of this painting is not on this device. Synchronise first.")); doc = await Paint.load(new Uint8Array(await b.arrayBuffer()), decode, T); } else { const o = note.canvas || { w: 2048, h: 2048, bg: [255, 255, 255] }; doc = Paint.create(o.w, o.h, o.bg, T); }
     let view = Paint.view(doc), hist = Paint.history(PC ? 6e8 : 2.5e8), changed = false, saver = 0, gone = false;
-    const groups = Brush.PRESETS, every = () => [...groups.flatMap((g) => g[3]), ...own.mine.map((j) => { try { return Brush.fromJSON(j); } catch { return null; } }).filter(Boolean)], find = (id) => every().find((p) => p.id === id), first = (n) => groups.find((g) => g[0] === n)?.[3][0], KIND = { brush: () => find(own.brush) || groups[1][3][0], smudge: () => find(own.smudge) || (first("blend") || groups.at(-2)[3][0]), eraser: () => find(own.eraser) || (first("eraser") || groups.at(-1)[3][0]) };
+    const groups = Brush.PRESETS, builtInList = groups.flatMap((g) => g[3]), builtIn = new Map();
+    for (const p of builtInList) if (!builtIn.has(p.id)) builtIn.set(p.id, p);
+    const mineList = [], mineById = new Map();
+    let mineSeen = 0;
+    const syncMine = () => {
+      if (mineSeen === own.mine.length) return;
+      if (mineSeen > own.mine.length) { mineList.length = 0; mineById.clear(); mineSeen = 0; }
+      for (; mineSeen < own.mine.length; mineSeen++) {
+        try { const p = Brush.fromJSON(own.mine[mineSeen]); if (p) { mineList.push(p); if (!mineById.has(p.id)) mineById.set(p.id, p); } } catch {}
+      }
+    };
+    const every = () => { syncMine(); return [...builtInList, ...mineList]; };
+    const find = (id) => { const p = builtIn.get(id); if (p) return p; syncMine(); return mineById.get(id); };
+    const first = (n) => groups.find((g) => g[0] === n)?.[3][0], KIND = { brush: () => find(own.brush) || groups[1][3][0], smudge: () => find(own.smudge) || (first("blend") || groups.at(-2)[3][0]), eraser: () => find(own.eraser) || (first("eraser") || groups.at(-1)[3][0]) };
     let tool = "brush", color = rgb(own.color), mirror = null, pick1 = "lasso", tol = 24;
     const preset = () => { const p = KIND[tool in KIND ? tool : "brush"](); return { ...p, size: own.size[p.id] ?? p.size, opacity: own.op[p.id] ?? p.opacity, smooth: own.steady?.[p.id] ?? p.smooth ?? 0 }; };
 
@@ -35,17 +49,36 @@ const Easel = (c) => {
     // What the screen shows can be drawn again from the layers at any time.
     const rest = () => { for (const t of tiles.values()) t.width = 0; tiles.clear(); stale.clear(); };
     const refresh = (keys, id = doc.active) => { view.dirty(id, keys); for (const k of keys) if (tiles.has(k)) stale.add(k); draw(); };
+    const darkMQ = matchMedia("(prefers-color-scheme:dark)");
+    let desk = "", deskKey = "", checkPat = null;
+    const checker = () => {
+      if (checkPat) return checkPat;
+      const c1 = document.createElement("canvas");
+      c1.width = c1.height = 24;
+      const q = c1.getContext("2d");
+      q.fillStyle = "#fff"; q.fillRect(0, 0, 24, 24);
+      q.fillStyle = "#d5d8dd"; q.fillRect(0, 0, 12, 12); q.fillRect(12, 12, 12, 12);
+      return (checkPat = g.createPattern(c1, "repeat"));
+    };
     const paint = () => {
-      frame = 0; if (gone || !W) return; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = getComputedStyle(stage).getPropertyValue("--desk").trim() || "#3a3d42"; g.fillRect(0, 0, base.width, base.height); g.setTransform(z * D, 0, 0, z * D, ox * D, oy * D);
-      g.save(); g.beginPath(); g.rect(0, 0, doc.w, doc.h); g.clip(); if (!doc.bg) { const q = 12 / z; g.fillStyle = "#fff"; g.fillRect(0, 0, doc.w, doc.h); g.fillStyle = "#d5d8dd"; const x0 = Math.max(0, Math.floor(-ox / z / q)), y0 = Math.max(0, Math.floor(-oy / z / q)), x1 = Math.min(doc.w / q, (W - ox) / z / q), y1 = Math.min(doc.h / q, (H - oy) / z / q); for (let y = y0; y < y1; y++) for (let x = x0 + ((x0 + y) & 1); x < x1; x += 2) g.fillRect(x * q, y * q, q, q); } else { g.fillStyle = hex(doc.bg); g.fillRect(0, 0, doc.w, doc.h); }
+      frame = 0; if (gone || !W) return;
+      const tk = `${darkMQ.matches}|${document.documentElement.className}|${document.documentElement.dataset.theme || ""}`;
+      if (tk !== deskKey) { deskKey = tk; desk = getComputedStyle(stage).getPropertyValue("--desk").trim() || "#3a3d42"; }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = desk; g.fillRect(0, 0, base.width, base.height); g.setTransform(z * D, 0, 0, z * D, ox * D, oy * D);
+      g.save(); g.beginPath(); g.rect(0, 0, doc.w, doc.h); g.clip();
+      if (!doc.bg) { g.setTransform(D, 0, 0, D, ox * D, oy * D); g.fillStyle = checker(); const vx0 = Math.max(0, -ox), vy0 = Math.max(0, -oy), vx1 = Math.min(doc.w * z, W - ox), vy1 = Math.min(doc.h * z, H - oy); if (vx1 > vx0 && vy1 > vy0) g.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0); } else { g.fillStyle = hex(doc.bg); g.fillRect(0, 0, doc.w, doc.h); }
+      g.setTransform(1, 0, 0, 1, 0, 0);
       g.imageSmoothingEnabled = z < 3; g.imageSmoothingQuality = "medium"; const a = Math.max(0, Math.floor(-ox / z / S)), b = Math.max(0, Math.floor(-oy / z / S)), e = Math.min(Math.ceil(doc.w / S), Math.ceil((W - ox) / z / S)), f = Math.min(Math.ceil(doc.h / S), Math.ceil((H - oy) / z / S)), t0 = performance.now(); let later = false;
-      for (let y = b; y < f; y++) for (let x = a; x < e; x++) { const k = y * K + x; let t = tiles.get(k); if (!t || stale.has(k)) { if (performance.now() - t0 > 12) { later = true; if (!t) continue; } else { if (!t) { t = document.createElement("canvas"); t.width = t.height = S; tiles.set(k, t); } const d = view.tile(x, y); t.getContext("2d").putImageData(new ImageData(d instanceof Uint8ClampedArray ? d : new Uint8ClampedArray(d), S, S), 0, 0); stale.delete(k); } } const X0 = Math.round((x * S * z + ox) * D), Y0 = Math.round((y * S * z + oy) * D); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(t, X0, Y0, Math.round(((x + 1) * S * z + ox) * D) - X0, Math.round(((y + 1) * S * z + oy) * D) - Y0); g.setTransform(z * D, 0, 0, z * D, ox * D, oy * D); }
-      g.restore(); if (tiles.size > 700) for (const k of tiles.keys()) { const x = k % K, y = (k - x) / K; if (x < a || x >= e || y < b || y >= f) tiles.delete(k); if (tiles.size < 500) break; } over(); if (later) draw();
+      for (let y = b; y < f; y++) for (let x = a; x < e; x++) { const k = y * K + x; let t = tiles.get(k); if (!t || stale.has(k)) { if (performance.now() - t0 > 12) { later = true; if (!t) continue; } else { if (!t) { t = document.createElement("canvas"); t.width = t.height = S; tiles.set(k, t); } const d = view.tile(x, y); t.getContext("2d").putImageData(new ImageData(d instanceof Uint8ClampedArray ? d : ArrayBuffer.isView(d) ? new Uint8ClampedArray(d.buffer, d.byteOffset, d.byteLength) : new Uint8ClampedArray(d), S, S), 0, 0); stale.delete(k); } } const X0 = Math.round((x * S * z + ox) * D), Y0 = Math.round((y * S * z + oy) * D); g.drawImage(t, X0, Y0, Math.round(((x + 1) * S * z + ox) * D) - X0, Math.round(((y + 1) * S * z + oy) * D) - Y0); }
+      g.restore(); if (tiles.size > 700) for (const k of tiles.keys()) { const x = k % K, y = (k - x) / K; if (x < a || x >= e || y < b || y >= f) { tiles.get(k).width = 0; tiles.delete(k); stale.delete(k); } if (tiles.size < 500) break; } over(); if (later) draw();
     };
     const draw = () => { frame ||= requestAnimationFrame(paint); };
     const fit = () => { W = stage.clientWidth; H = stage.clientHeight; if (!W) return; D = Math.min(devicePixelRatio || 1, 2.5); for (const e of [base, top]) { e.width = W * D; e.height = H * D; } draw(); }, home = () => { const small = W < 600, l = small ? 12 : 78, grading = trayBox.classList.contains("grade"), r = grading && !small ? trayBox.offsetWidth + 26 : small ? 12 : 20, t = small ? 70 : 18, b = grading && small ? H * 0.48 : 18; z = Math.min((W - l - r) / doc.w, (H - t - b) / doc.h); ox = l + (W - l - r - doc.w * z) / 2; oy = t + (H - t - b - doc.h * z) / 2; draw(); };
     const zoom = (k, x, y) => { const n = clamp(z * k, 0.03, 32); ox = x - ((x - ox) / z) * n; oy = y - ((y - oy) / z) * n; z = n; draw(); };
-    const at = (e) => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left - ox) / z, (e.clientY - r.top - oy) / z]; }, spot = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    let rx = 0, ry = 0, rKey = -1;
+    const syncRect = () => { const r = stage.getBoundingClientRect(); rx = r.left; ry = r.top; rKey = W * 1e5 + H; };
+    top.addEventListener("pointerdown", syncRect, true); top.addEventListener("pointerenter", syncRect);
+    const at = (e) => { if (rKey !== W * 1e5 + H) syncRect(); return [(e.clientX - rx - ox) / z, (e.clientY - ry - oy) / z]; }, spot = (e) => { if (rKey !== W * 1e5 + H) syncRect(); return [e.clientX - rx, e.clientY - ry]; };
 
     // What lies over the picture: selection, the frame of a moved part, the round tip of the brush.
     let ants = null, box = null, ring = null, path = null;
@@ -79,9 +112,12 @@ const Easel = (c) => {
     const stroke = (e, p) => { const l = usable(); if (!l) return; const ed = Paint.edit(doc, l.id), pr = preset(), o = { edit: ed, layer: l, sel: doc.sel, alphaLock: l.alphaLock, sample: (x, y) => Paint.pixel(doc, x, y) }, f = mirror ? TL.guides.symmetry(mirror, [doc.w / 2, doc.h / 2], 6) : null, n = f ? f(p).length : 1, st = Array.from({ length: n }, () => Brush.stroke({ ...pr, id: pr.id }, color, o)); cur = { k: "stroke", id: e.pointerId, type: e.pointerType, ed, st, f, l, t0: e.timeStamp }; step(e); };
     const step = (e) => { const c2 = cur, p = at(e), pr = e.pointerType === "pen" && e.pressure ? e.pressure : e.pointerType === "pen" ? 0.02 : 0.6, l = c2.f ? c2.f(p) : [p]; c2.st.forEach((s, i) => { const q = l[i] || p; s.to(q[0] ?? q.x, q[1] ?? q.y, pr, e.tiltX || 0, e.tiltY || 0, e.timeStamp - c2.t0); }); }, flush = () => { const k = new Set(); for (const s of cur.st) for (const q of s.dirty()) k.add(q); if (k.size) refresh([...k], cur.l.id); };
     const picked = (e) => { const p = at(e), q = Paint.pixel(doc, Math.floor(p[0]), Math.floor(p[1])); if (q && q[3] > 0) { color = [q[0], q[1], q[2]]; dyed(); } };
+    top.addEventListener("pointerenter", () => { rKey = -1; });
     const down = (e) => {
+      rKey = -1;
       if (e.target !== top) return; shut(); if (e.pointerType === "pen") { lastPen = performance.now(); if (!penSeen) { penSeen = true; try { mem.npPenSeen = "1"; } catch {} } if (cur && (cur.type === "touch" || fingers.has(cur.id))) { if (cur.ed) { cur.ed.cancel(); all(); } path = null; cur = null; over(); } clearTimeout(hold); tap = null; fingers.clear(); pinch = null; }
-      if (e.pointerType === "touch") { if (performance.now() - lastPen < 350 || (cur && cur.type !== "touch" && !fingers.has(cur.id)) || Math.max(e.width, e.height) > 60) return; try { top.setPointerCapture(e.pointerId); } catch {} fingers.set(e.pointerId, spot(e)); tap = fingers.size === 1 ? { t: e.timeStamp, n: 1, far: 0 } : tap && { ...tap, n: Math.max(tap.n, fingers.size) }; clearTimeout(hold); if (fingers.size === 1) hold = setTimeout(() => { if (tap && tap.far < 8 && fingers.size === 1) { tap = null; if (cur?.type === "touch" && cur.k === "stroke") { cur.ed.cancel(); all(); cur = null; } navigator.vibrate?.(10); picked(e); } }, 520); if (fingers.size > 1) { if (cur?.type === "touch" && cur.k === "stroke") { cur.ed.cancel(); all(); cur = null; } else if (cur && !cur2 && !box) { if (cur.ed) { cur.ed.cancel(); all(); } path = null; cur = null; over(); } pinch = null; return; } if (penSeen) return; }
+      if (e.pointerType === "mouse") { if (cur && (cur.type === "touch" || fingers.has(cur.id))) { if (cur.ed) { cur.ed.cancel(); all(); } path = null; cur = null; over(); } clearTimeout(hold); tap = null; fingers.clear(); pinch = null; }
+      if (e.pointerType === "touch") { if (performance.now() - lastPen < 350 || (cur && cur.type !== "touch" && !fingers.has(cur.id)) || Math.max(e.width, e.height) > (performance.now() - lastPen < 1500 ? 60 : 130)) return; try { top.setPointerCapture(e.pointerId); } catch {} fingers.set(e.pointerId, spot(e)); tap = fingers.size === 1 ? { t: e.timeStamp, n: 1, far: 0 } : tap && { ...tap, n: Math.max(tap.n, fingers.size) }; clearTimeout(hold); if (fingers.size === 1) hold = setTimeout(() => { if (tap && tap.far < 8 && fingers.size === 1) { tap = null; if (cur?.type === "touch" && cur.k === "stroke") { cur.ed.cancel(); all(); cur = null; } navigator.vibrate?.(10); picked(e); } }, 520); if (fingers.size > 1) { if (cur?.type === "touch" && cur.k === "stroke") { cur.ed.cancel(); all(); cur = null; } else if (cur && !cur2 && !box) { if (cur.ed) { cur.ed.cancel(); all(); } path = null; cur = null; over(); } pinch = null; return; } if (penSeen) return; }
       if (cur) return; try { top.setPointerCapture(e.pointerId); } catch {} const p = at(e); if (e.button === 1 || space || tool === "hand") { cur = { k: "pan", id: e.pointerId, p: spot(e) }; return; } if (e.button === 2 || tool === "picker" || e.altKey) { cur = { k: "pick", id: e.pointerId }; picked(e); return; }
       if (box) { const q = box.q, near = (a) => Math.hypot(a[0] - p[0], a[1] - p[1]) < 18 / z, i = q.findIndex(near); cur = { k: "box", id: e.pointerId, part: near(spin()) ? "spin" : i >= 0 ? i : "move", p, q: q.map((a) => [...a]) }; return; }
       if (cur2) { cur = { k: "push", id: e.pointerId, p }; return; }
@@ -102,6 +138,9 @@ const Easel = (c) => {
       else if (cur.k === "heal") { cur.pts.push(p); if (!frame) over(); }
       else if (cur.k === "clone") { const n = Math.hypot(p[0] - cur.at[0], p[1] - cur.at[1]), st = Math.max(1, mend.size / 6), a = cur.at; if (n < st) return; cur.keys.clear(); for (let i = st; i <= n; i += st) { cur.at = [a[0] + ((p[0] - a[0]) * i) / n, a[1] + ((p[1] - a[1]) * i) / n]; dab(cur, cur.at); } ring = [p[0], p[1], mend.size]; refresh([...cur.keys], cur.l.id); }
     };
+    // A finger whose end was never told must not hold up the next one.
+    const lifted = (e) => { if (!e.touches.length) setTimeout(() => { if (!fingers.size || cur) return; clearTimeout(hold); fingers.clear(); pinch = null; tap = null; }, 60); };
+    top.addEventListener("touchend", lifted); top.addEventListener("touchcancel", lifted);
     const up = (e) => {
       clearTimeout(hold); if (fingers.delete(e.pointerId)) { pinch = null; if (!fingers.size && tap?.n > 1 && e.timeStamp - tap.t < 340 && e.type === "pointerup") { const n = tap.n; tap = null; back(n > 2); return; } } if (!cur || cur.id !== e.pointerId) return; const c2 = cur; cur = null;
       if (c2.k === "stroke") { if (e.type === "pointercancel") { c2.ed.cancel(); all(); } else { cur = c2; for (const s of c2.st) s.end(); flush(); cur = null; kept(c2.ed.commit()); if (!c2.l.erased) remember(); } }
@@ -232,24 +271,54 @@ const Easel = (c) => {
 
     // ── layers ──
     const list = h("div", { class: "lay" }), layersSoon = () => { clearTimeout(layersSoon.t); layersSoon.t = setTimeout(layers, 500); };
-    const mini = (l) => { const e = h("canvas", { width: 44, height: 44 }), x = e.getContext("2d"), k = Math.min(44 / doc.w, 44 / doc.h), t = document.createElement("canvas"); t.width = t.height = S; const u = t.getContext("2d"); x.translate((44 - doc.w * k) / 2, (44 - doc.h * k) / 2); x.scale(k, k); x.fillStyle = "#fff"; x.fillRect(0, 0, doc.w, doc.h); const all1 = (q) => { for (const [key, d] of q.tiles || []) { u.putImageData(new ImageData(d, S, S), 0, 0); const tx = key % K; x.drawImage(t, tx * S, ((key - tx) / K) * S); } (q.children || []).forEach(all1); }; all1(l); return e; };
-    const layers = () => { if (gone || side.hidden) return; const rows = [], add = (l, deep) => { for (const q of [...l].reverse()) { rows.push(h("div", { class: "layer" + (q.id === doc.active ? " on" : ""), style: `--deep:${deep + (q.clip ? 0.6 : 0)}` }, h("button", { type: "button", class: "b", title: q.visible ? T("隱藏", "Hide") : T("顯示", "Show"), "aria-label": q.visible ? T("隱藏", "Hide") : T("顯示", "Show"), onclick: () => op(Paint.set(doc, q.id, { visible: !q.visible })) }, icon(q.visible ? "eye" : "unseen")), h("button", { type: "button", class: "lname", "aria-pressed": String(q.id === doc.active), onclick: () => { if (q.id === doc.active) ask(T("圖層名稱", "Name of the layer"), q.name, (t) => t && op(Paint.set(doc, q.id, { name: t }))); else { endBox(true); doc.active = q.id; view.all(); layers(); } } }, mini(q), h("span", {}, q.name, h("small", {}, [BLEND.find((x) => x[0] === q.blend)?.[1], q.opacity < 1 && Math.round(q.opacity * 100) + "%", q.lock && T("鎖定", "Locked"), q.alphaLock && T("鎖定透明", "Alpha locked"), q.clip && T("剪裁", "Clipped")].filter((x) => x && x !== BLEND[0][1]).join(" · ")))))); if (q.kind === "group") add(q.children, deep + 1); } }; add(doc.layers, 0); const l = layer(), i = l ? doc.layers.indexOf(l) : -1;
+    const miniCache = new Map(), miniDirty = new Set();
+    let miniAll = true, miniGroups = true, miniW = 0, miniH = 0, miniScratch = null, miniU = null;
+    const viewDirty = view.dirty.bind(view), viewAll = view.all.bind(view);
+    view.dirty = (id, keys) => { miniDirty.add(id); miniGroups = true; return viewDirty(id, keys); };
+    view.all = () => { miniAll = true; return viewAll(); };
+    const mini = (l) => {
+      let e = miniCache.get(l.id);
+      if (e && !miniAll && !miniDirty.has(l.id) && !(miniGroups && l.kind === "group") && miniW === doc.w && miniH === doc.h) return e;
+      if (!e) { e = h("canvas", { width: 44, height: 44 }); miniCache.set(l.id, e); }
+      if (!miniScratch) { miniScratch = document.createElement("canvas"); miniScratch.width = miniScratch.height = S; miniU = miniScratch.getContext("2d"); }
+      const x = e.getContext("2d"), k = Math.min(44 / doc.w, 44 / doc.h);
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 44, 44);
+      x.translate((44 - doc.w * k) / 2, (44 - doc.h * k) / 2); x.scale(k, k); x.fillStyle = "#fff"; x.fillRect(0, 0, doc.w, doc.h);
+      const all1 = (q) => { for (const [key, d] of q.tiles || []) { miniU.putImageData(new ImageData(d instanceof Uint8ClampedArray ? d : new Uint8ClampedArray(d.buffer, d.byteOffset, d.byteLength), S, S), 0, 0); const tx = key % K; x.drawImage(miniScratch, tx * S, ((key - tx) / K) * S); } (q.children || []).forEach(all1); };
+      all1(l);
+      return e;
+    };
+    const layers = () => { clearTimeout(layersSoon.t); if (gone || side.hidden) return; const rows = [], seen = new Set(), add = (l, deep) => { for (const q of [...l].reverse()) { seen.add(q.id); rows.push(h("div", { class: "layer" + (q.id === doc.active ? " on" : ""), style: `--deep:${deep + (q.clip ? 0.6 : 0)}` }, h("button", { type: "button", class: "b", title: q.visible ? T("隱藏", "Hide") : T("顯示", "Show"), "aria-label": q.visible ? T("隱藏", "Hide") : T("顯示", "Show"), onclick: () => op(Paint.set(doc, q.id, { visible: !q.visible })) }, icon(q.visible ? "eye" : "unseen")), h("button", { type: "button", class: "lname", "aria-pressed": String(q.id === doc.active), onclick: () => { if (q.id === doc.active) ask(T("圖層名稱", "Name of the layer"), q.name, (t) => t && op(Paint.set(doc, q.id, { name: t }))); else { endBox(true); doc.active = q.id; viewAll(); layers(); } } }, mini(q), h("span", {}, q.name, h("small", {}, [BLEND.find((x) => x[0] === q.blend)?.[1], q.opacity < 1 && Math.round(q.opacity * 100) + "%", q.lock && T("鎖定", "Locked"), q.alphaLock && T("鎖定透明", "Alpha locked"), q.clip && T("剪裁", "Clipped")].filter((x) => x && x !== BLEND[0][1]).join(" · ")))))); if (q.kind === "group") add(q.children, deep + 1); } }; add(doc.layers, 0); if (miniScratch) { miniScratch.width = 0; miniScratch = miniU = null; } for (const [id, c1] of miniCache) if (!seen.has(id)) { c1.width = 0; miniCache.delete(id); } miniAll = false; miniGroups = false; miniDirty.clear(); miniW = doc.w; miniH = doc.h; const l = layer(), i = l ? doc.layers.indexOf(l) : -1;
       fill1(side, h("div", { class: "head2" }, h("b", {}, T("圖層", "Layers")), btn("close", T("關閉", "Close"), () => { side.hidden = true; marks(); }, { class: "corner" })), l && h("div", { class: "lopts" }, h("select", { "aria-label": T("混合模式", "Blend mode"), onchange: (e) => op(Paint.set(doc, l.id, { blend: e.target.value })) }, BLEND.map(([k, w]) => h("option", { value: k, selected: l.blend === k }, w))), slider(T("不透明度", "Opacity"), 0, 100, Math.round(l.opacity * 100), () => {}, (x) => x + "%"), h("div", { class: "papers" }, [["alphaLock", T("鎖透明", "Alpha")], ["clip", T("剪裁", "Clip")], ["lock", T("鎖定", "Lock")]].map(([k, w]) => h("button", { type: "button", class: l[k] ? "on" : "", "aria-pressed": String(!!l[k]), onclick: () => op(Paint.set(doc, l.id, { [k]: !l[k] })) }, w)))), h("div", { class: "layacts" }, btn("addpage", T("新增圖層", "New layer"), () => op(Paint.add(doc, T(`圖層 ${doc.layers.length + 1}`, `Layer ${doc.layers.length + 1}`), doc.active))), btn("copy", T("複製圖層", "Duplicate"), () => l && op(Paint.duplicate(doc, l.id))), btn("upward", T("上移", "Up"), () => i >= 0 && i < doc.layers.length - 1 && op(Paint.move(doc, l.id, null, i + 1))), btn("downward", T("下移", "Down"), () => i > 0 && op(Paint.move(doc, l.id, null, i - 1))), btn("merge", T("向下合併", "Merge down"), () => { if (i > 0 && doc.layers[i - 1].kind === "paint") op(Paint.mergeDown(doc, l.id)); }), btn("bin", T("刪除圖層", "Delete the layer"), () => { if (doc.layers.length < 2) return say(T("至少保留一個圖層", "One layer has to stay"), true); op(Paint.remove(doc, l.id)); })), list); fill1(list, rows);
       const o = side.querySelector(".slide input"); if (o) o.onchange = () => op(Paint.set(doc, l.id, { opacity: o.value / 100 })); };
 
     const setTool = async (t) => { if (t === "move" && box) return; if (t === "liquify" && cur2) return; tool = t; if (box) await endBox(true); if (stop) await stop(true); if (gone || tool !== t) return; if (t === "move") lift(); if (t === "liquify") liquify(); extra(); marks(); };
+    // The pen itself: two taps lead to the eraser and back to the tool before.
+    let before = "brush"; const mine2 = (kind) => { if (gone) return false; if (cur) return true; if (kind === "double") { const t = tool === "eraser" ? before : "eraser"; if (tool !== "eraser") before = tool in KIND ? tool : "brush"; setTool(t); } return true; }; pencil = mine2;
     const TOOLS = [["brush", "brush2", T("筆刷", "Brush"), "B"], ["smudge", "smudge", T("塗抹", "Smudge"), "S"], ["eraser", "eraser", T("橡皮擦", "Eraser"), "E"], ["fill", "fill", T("填色與漸層", "Fill and gradient"), "G"], ["repair", "heal", T("修復與仿製", "Repair and clone"), "J"], ["text", "text", T("文字", "Text"), "T"], ["picker", "picker", T("取色", "Pick a colour"), "I"], ["select", "lasso", T("選取", "Select"), "L"], ["move", "move", T("移動與變形", "Move and transform"), "V"], ["liquify", "liquify", T("液化", "Liquify"), "Y"], ["hand", "hand", T("移動畫面", "Move the view"), "H"]].filter((q) => q[0] !== "hand" || !matchMedia("(pointer:coarse)").matches);
     const dotBtn = h("button", { type: "button", class: "dot big on-pop b", style: `--c:${own.color}`, title: T("顏色", "Colour"), "aria-label": T("顏色", "Colour"), onclick: (e) => colours(e.currentTarget) }), bar = h("div", { class: "bar-tools", role: "toolbar", "aria-label": T("繪圖工具", "Painting tools") }), side = h("div", { class: "layside", hidden: innerWidth < 900 }), sl = h("div", { class: "props pstrip", role: "toolbar", "aria-label": T("工具屬性", "Tool settings") });
     const upright = (word, v, max, set, fmt) => { const o = h("output", {}, fmt(v)), i = h("input", { type: "range", class: "up", min: 0, max, step: 1, value: v, "aria-label": word, title: word, oninput: () => { set(+i.value); o.textContent = fmt(+i.value); } }); return h("label", { class: "upright" }, i, o); }, big = (p) => 1 + 399 * (p / 200) ** 2;
+    let barTool = "", slSig = "";
     const marks = () => {
-      fill1(bar, h("div", { class: "tool-group" }, TOOLS.map(([k, i, w, key]) => btn(i, `${w}（${key}）`, (e) => { if (k in KIND && tool === k) brushes(e.currentTarget, k); else setTool(k); }, { class: "on-pop" + (tool === k ? " on" : "") }))));
+      if (barTool !== tool) {
+        barTool = tool;
+        fill1(bar, h("div", { class: "tool-group" }, TOOLS.map(([k, i, w, key]) => btn(i, `${w}（${key}）`, (e) => { if (k in KIND && tool === k) brushes(e.currentTarget, k); else setTool(k); }, { class: "on-pop" + (tool === k ? " on" : "") }))));
+      }
       const p = preset(), kind = tool in KIND, dyes = [...new Set([...own.recent, "#1d2530", "#d8342b", "#1f6fe5"])].filter((q) => q !== own.color).slice(0, 3), inky = tool === "brush" || tool === "fill";
-      fill1(sl,
-        kind && btn({ brush: "brush2", smudge: "smudge", eraser: "eraser" }[tool], T("選擇筆刷", "Choose a brush"), (e) => brushes(e.currentTarget, tool), { class: "on-pop" }),
-        kind && upright(T("大小", "Size"), Math.round(200 * Math.sqrt((p.size - 1) / 399)), 200, (v) => { own.size[p.id] = big(v); keepOwn(); ring = [(W / 2 - ox) / z, (H / 2 - oy) / z, big(v)]; if (!frame) over(); }, (v) => String(Math.round(big(v)))),
-        kind && upright(T("不透明度", "Opacity"), Math.round(p.opacity * 100), 100, (v) => { own.op[p.id] = Math.max(1, v) / 100; keepOwn(); }, (v) => Math.max(1, v) + "%"),
-        kind && inky && h("i", { class: "sep" }), inky && [dotBtn, dyes.map((q) => h("button", { type: "button", class: "dot", style: `--c:${q}`, "aria-label": q, onclick: () => { color = rgb(q); remember(); dyed(); marks(); } }))]);
-      sl.dataset.edge = W && W < 600 ? "t" : "l"; sl.hidden = !kind && !inky;
+      const sz = Math.round(200 * Math.sqrt((p.size - 1) / 399)), opv = Math.round(p.opacity * 100);
+      const mkSig = (s, o) => `${tool}|${kind ? `${p.id}|${s}|${o}` : ""}|${inky ? dyes.join(",") : ""}`;
+      const sig = mkSig(sz, opv);
+      if (slSig !== sig) {
+        slSig = sig;
+        fill1(sl,
+          kind && btn({ brush: "brush2", smudge: "smudge", eraser: "eraser" }[tool], T("選擇筆刷", "Choose a brush"), (e) => brushes(e.currentTarget, tool), { class: "on-pop" }),
+          kind && upright(T("大小", "Size"), sz, 200, (v) => { own.size[p.id] = big(v); keepOwn(); slSig = mkSig(v, Math.round((own.op[p.id] ?? p.opacity) * 100)); ring = [(W / 2 - ox) / z, (H / 2 - oy) / z, big(v)]; if (!frame) over(); }, (v) => String(Math.round(big(v)))),
+          kind && upright(T("不透明度", "Opacity"), opv, 100, (v) => { own.op[p.id] = Math.max(1, v) / 100; keepOwn(); slSig = mkSig(Math.round(200 * Math.sqrt(((own.size[p.id] ?? p.size) - 1) / 399)), Math.max(1, v)); }, (v) => Math.max(1, v) + "%"),
+          kind && inky && h("i", { class: "sep" }), inky && [dotBtn, dyes.map((q) => h("button", { type: "button", class: "dot", style: `--c:${q}`, "aria-label": q, onclick: () => { color = rgb(q); remember(); dyed(); marks(); } }))]);
+      }
+      const edge = W && W < 600 ? "t" : "l";
+      if (sl.dataset.edge !== edge) sl.dataset.edge = edge;
+      sl.hidden = !kind && !inky;
       app.querySelector("#e-undo")?.toggleAttribute("disabled", !hist.canUndo); app.querySelector("#e-redo")?.toggleAttribute("disabled", !hist.canRedo); app.querySelector("#e-lay")?.classList.toggle("on", !side.hidden); if (changed) status("");
     };
     const more = (b) => menu(b, h("div", { class: "head2" }, h("b", {}, T("影像", "Picture"))), row("image", T("匯入圖片為圖層", "Picture as a layer"), bring), row("shelf", T("素材庫", "Library"), () => c.materials().open(["shape", "sticker", "frame", "brush"], async (k, i) => { try { if (k === "brush") { { const p = { ...i, id: "lib_" + i.id }; if (!own.mine.some((j) => (typeof j === "string" ? JSON.parse(j) : j).id === p.id)) own.mine.push(Brush.toJSON(Brush.fromJSON(p))); } own.brush = "lib_" + i.id; own.group = "mine"; keepOwn(); setTool("brush"); return; } const e = await c.materials().raster(i.svg.replace(/currentColor/g, hex(color)), i.w, i.h, Math.max(2, Math.min(doc.w / i.w, doc.h / i.h) * 0.6)); addPicture(e.getContext("2d").getImageData(0, 0, e.width, e.height), T(i.name[0], i.name[1])); } catch (e) { oops(e); } })), row("cube", T("立體參考與人偶", "3D reference and figures"), figures), row("mirror", mirror ? T("關閉對稱", "Symmetry off") : T("左右對稱", "Mirror left and right"), () => { mirror = mirror ? null : "vertical"; over(); }), row("fit", T("符合畫面", "Fit the window"), home), h("hr"), row("fit", T("影像大小", "Picture size"), () => resizing(true)), row("fit", T("畫布大小", "Canvas size"), () => resizing(false)), row("turn", T("畫布向右轉", "Rotate the canvas right"), () => { doc.sel = null; op(Paint.turn(doc, 1)); home(); }), row("mirror", T("畫布左右翻轉", "Flip the canvas"), () => { doc.sel = null; op(Paint.flip(doc, true)); }), h("hr"), row("save", T("匯出 PNG", "Export as PNG"), () => flat().toBlob((f) => give(f, `${note.title}.png`))), row("file", T("匯出 ORA（保留圖層）", "Export as ORA with layers"), async () => { try { give(new Blob([await Paint.save(doc)], { type: "image/openraster" }), `${note.title}.ora`); } catch (e) { oops(e); } }));
@@ -271,5 +340,5 @@ const Easel = (c) => {
     live = { note, rest, draw, esc: () => { if (stop) { stop(false); return true; } if (box) { endBox(false); return true; } return false; }, get doc() { return doc; }, setTool, save, leave, get hist() { return hist; }, adjust: (k) => adjust(ADJ.find((a) => a[0] === k)), figures, get box() { return box; }, get zoom() { return [z, ox, oy]; }, set color(v) { color = v; dyed(); } }; return live;
   };
   addEventListener("pagehide", () => live?.save()); document.addEventListener("visibilitychange", () => (document.hidden ? live?.save() : live?.draw())); Rest.light(() => live?.rest());
-  return { open, SIZES, get live() { return live; } };
+  return { open, SIZES, press: (kind) => !!pencil?.(kind), get live() { return live; } };
 };

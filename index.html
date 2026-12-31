@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AlphaBook | Handwritten notes</title>
 <meta name="description" content="A handwriting notebook that opens and turns like a real book. Arc shortcut menu, PDF and Samsung Notes import, local storage, AI off by default.">
@@ -18,7 +18,7 @@
 </head><body>
 <nav><div class="w">
   <a class="brand" href="index.html"><img src="logo.png" alt="" width="22" height="22">AlphaBook</a>
-  <a href="#writing">Writing</a><a href="#import">Import</a><a href="#faq">Questions</a><a href="app/">Web version</a><span class="nav-sep" aria-hidden="true"></span><a href="https://hue-auo.github.io/AlphaZet/index.html">AlphaZet</a><a href="https://hue-auo.github.io/index.html">Studio</a><a class="lang" href="index.zh.html" lang="zh-Hant">中文</a><a class="pill" href="download.html">Download</a><button class="menu" type="button" aria-expanded="false">Menu</button>
+  <a href="#writing">Writing</a><a href="#import">Import</a><a href="#faq">Questions</a><a href="app/">Web version</a><span class="nav-sep" aria-hidden="true"></span><a href="https://hue-auo.github.io/AlphaZet/index.html">AlphaZet</a><a href="https://hue-auo.github.io/index.html">Studio</a><a href="https://hue-auo.github.io/launch/index.html">Launch</a><a class="lang" href="index.zh.html" lang="zh-Hant">中文</a><a class="pill" href="download.html">Download</a><button class="menu" type="button" aria-expanded="false">Menu</button>
 </div></nav>
 
 <main id="top">
@@ -47,6 +47,7 @@
 </header>
 
 <!-- 2. Like a real book -->
+<section class="s" id="film"><div class="w center"><h2>AlphaBook in 30 seconds</h2><div class="stage"><video controls playsinline preload="none" poster="book.webp"><source src="book.mp4" type="video/mp4"></video></div></div></section>
 <section class="s grey" id="like-a-book"><div class="w split">
   <div>
     <h2>Closed it is a cover.<br>Open it and write.</h2>
@@ -171,6 +172,11 @@
     <a class="more" href="https://hue-auo.github.io/index.html">About the studio</a>
   </p>
 </div></section>
+<section class="s grey" id="community"><div class="w center"><h2>Take part</h2><div class="six">
+<div><h3>Report a problem</h3><p>Name the version, the steps and the result. Please leave out keys, passwords and personal data.</p><p class="act left"><a class="more" href="https://github.com/Hue-auo/AlphaZet/issues">Report</a></p></div>
+<div><h3>Discuss</h3><p>Ask questions, share how you work, or suggest a function.</p><p class="act left"><a class="more" href="https://github.com/Hue-auo/AlphaZet/discussions">Discussions</a></p></div>
+<div><h3>Share a pack</h3><p>Post your .vsix pack in the discussions. Check where a pack comes from before you install it.</p><p class="act left"><a class="more" href="https://github.com/Hue-auo/AlphaZet/discussions/categories/show-and-tell">Share and browse</a><a class="more" href="https://hue-auo.github.io/AlphaZet/packs.html#make">How to make one</a></p></div></div>
+<p class="cap">A place for scanned and signed packs, to be installed inside AlphaZet, is planned for the second half of 2027.</p><p class="cap">Community: <a href="https://discord.gg/Vv7RdPXV8Y">Discord</a></p></div></section>
 </main>
 
 <footer><div class="w">

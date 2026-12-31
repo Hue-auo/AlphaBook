@@ -962,55 +962,64 @@ const Board = (() => {
         vis = tilesInView(cam.ox, cam.oy, cam.ox + W / cam.z, cam.oy + H / cam.z, lod);
       }
 
-      const cx = cam.ox + W / (2 * cam.z), cy = cam.oy + H / (2 * cam.z);
+      const hasContent = index.size > 0 || overlayAdd.length > 0;
       const missing = [];
-      for (let ty = vis.ty0; ty <= vis.ty1; ty++) {
-        for (let tx = vis.tx0; tx <= vis.tx1; tx++) {
-          const key = tileKey(lod, tx, ty);
-          if (cache.get(key)) continue;
-          const bx0 = tx * vis.span, by0 = ty * vis.span;
-          if (!tileHasContent(bx0, by0, bx0 + vis.span, by0 + vis.span)) continue;
-          const mx = bx0 + vis.span * 0.5 - cx, my = by0 + vis.span * 0.5 - cy;
-          missing.push({ tx, ty, d2: mx * mx + my * my });
-        }
-      }
-
-      if (missing.length > 1) missing.sort((a, b) => a.d2 - b.d2);
-      const t0 = nowMs();
       let painted = 0;
-      for (const m of missing) {
-        if (painted > 0 && nowMs() - t0 >= FRAME_BUDGET_MS) break;
-        paintTile(lod, m.tx, m.ty);
-        painted++;
+      let unpainted = null;
+
+      if (hasContent) {
+        const cx = cam.ox + W / (2 * cam.z), cy = cam.oy + H / (2 * cam.z);
+        for (let ty = vis.ty0; ty <= vis.ty1; ty++) {
+          for (let tx = vis.tx0; tx <= vis.tx1; tx++) {
+            const key = tileKey(lod, tx, ty);
+            if (cache.get(key)) continue;
+            const bx0 = tx * vis.span, by0 = ty * vis.span;
+            if (!tileHasContent(bx0, by0, bx0 + vis.span, by0 + vis.span)) continue;
+            const mx = bx0 + vis.span * 0.5 - cx, my = by0 + vis.span * 0.5 - cy;
+            missing.push({ tx, ty, key, d2: mx * mx + my * my });
+          }
+        }
+
+        if (missing.length > 1) missing.sort((a, b) => a.d2 - b.d2);
+        const t0 = nowMs();
+        for (const m of missing) {
+          if (painted > 0 && nowMs() - t0 >= FRAME_BUDGET_MS) break;
+          paintTile(lod, m.tx, m.ty);
+          painted++;
+        }
+        if (painted < missing.length) {
+          unpainted = new Set();
+          for (let i = painted; i < missing.length; i++) unpainted.add(missing[i].key);
+        }
       }
 
       drawBackground(g, page.paper, page.tint, cam.ox, cam.oy, cam.z, W, H, D);
 
-      g.save();
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      const tilePx = vis.span * cam.z * D;
-      for (let ty = vis.ty0; ty <= vis.ty1; ty++) {
-        const sy0 = (ty * vis.span - cam.oy) * cam.z * D;
-        const ry0 = Math.round(sy0), ry1 = Math.round(sy0 + tilePx);
-        const rh = ry1 - ry0;
-        if (rh <= 0) continue;
-        for (let tx = vis.tx0; tx <= vis.tx1; tx++) {
-          const sx0 = (tx * vis.span - cam.ox) * cam.z * D;
-          const rx0 = Math.round(sx0), rx1 = Math.round(sx0 + tilePx);
-          const rw = rx1 - rx0;
-          if (rw <= 0) continue;
-          const entry = cache.get(tileKey(lod, tx, ty));
-          if (entry?.canvas) {
-            g.drawImage(entry.canvas, 0, 0, TILE_SIZE, TILE_SIZE, rx0, ry0, rw, rh);
-          } else {
-            const bx0 = tx * vis.span, by0 = ty * vis.span;
-            if (tileHasContent(bx0, by0, bx0 + vis.span, by0 + vis.span)) {
+      if (hasContent) {
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        const tilePx = vis.span * cam.z * D;
+        for (let ty = vis.ty0; ty <= vis.ty1; ty++) {
+          const sy0 = (ty * vis.span - cam.oy) * cam.z * D;
+          const ry0 = Math.round(sy0), ry1 = Math.round(sy0 + tilePx);
+          const rh = ry1 - ry0;
+          if (rh <= 0) continue;
+          for (let tx = vis.tx0; tx <= vis.tx1; tx++) {
+            const sx0 = (tx * vis.span - cam.ox) * cam.z * D;
+            const rx0 = Math.round(sx0), rx1 = Math.round(sx0 + tilePx);
+            const rw = rx1 - rx0;
+            if (rw <= 0) continue;
+            const key = tileKey(lod, tx, ty);
+            const entry = cache.peek(key);
+            if (entry?.canvas) {
+              g.drawImage(entry.canvas, 0, 0, TILE_SIZE, TILE_SIZE, rx0, ry0, rw, rh);
+            } else if (unpainted?.has(key) || (painted > 0 && lod === MIN_LOD && tileHasContent(tx * vis.span, ty * vis.span, (tx + 1) * vis.span, (ty + 1) * vis.span))) {
               drawFallback(g, lod, tx, ty, rx0, ry0, rw, rh);
             }
           }
         }
+        g.restore();
       }
-      g.restore();
 
       drawMinimap();
       if (painted < missing.length) scheduleDraw();
@@ -1042,7 +1051,7 @@ const Board = (() => {
         cam.set(cx - vp.w / (2 * nz), cy - vp.h / (2 * nz), nz);
         syncPageCamera();
         draw();
-        if (p < 1) animId = raf(step);
+        if (p < 1) { if (frameId) { caf(frameId); frameId = 0; } animId = raf(step); }
         else animId = 0;
       };
       animId = raf(step);
@@ -1085,7 +1094,7 @@ const Board = (() => {
         cam.pan((gx * dt) / 16, (gy * dt) / 16);
         syncPageCamera();
         draw();
-        if (Math.hypot(gx, gy) > 0.35) animId = raf(step);
+        if (Math.hypot(gx, gy) > 0.35) { if (frameId) { caf(frameId); frameId = 0; } animId = raf(step); }
         else { animId = 0; hideMapSoon(); }
       };
       animId = raf(step);
@@ -1423,6 +1432,8 @@ const Board = (() => {
       }
       if (ui) {
         hooks.stage?.removeEventListener("pointerdown", ui.onStageDown);
+        ui.mapCanvas.width = 0;
+        ui.mapCanvas.height = 0;
         ui.root.remove();
         ui = null;
       }
@@ -1446,7 +1457,7 @@ const Board = (() => {
       overlayDrop = new Set();
       overlayAdd = [];
       overlayKey = "";
-      miniCache = null;
+      if (miniCache) { miniCache.width = 0; miniCache.height = 0; miniCache = null; }
       miniBox = null;
       miniDirty = true;
 
@@ -1474,8 +1485,9 @@ const Board = (() => {
       page = null;
       index.clear();
       cache.clear();
+      for (const c of tilePool) { c.width = 0; c.height = 0; }
       tilePool.length = 0;
-      miniCache = null;
+      if (miniCache) { miniCache.width = 0; miniCache.height = 0; miniCache = null; }
       miniBox = null;
       miniDirty = true;
       overlayDrop = new Set();
