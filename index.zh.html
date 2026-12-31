@@ -18,15 +18,15 @@
 </head><body>
 <nav><div class="w">
   <a class="back" hidden href="https://hue-auo.github.io/index.zh.html">‹ 返回</a><a class="brand" href="index.zh.html"><img src="logo.png" alt="" width="22" height="22">AlphaBook</a>
-  <a href="#writing">書寫</a><a href="#import">匯入</a><a href="#faq">常見問題</a><a href="app/">網頁版</a><a class="lang" href="index.html" lang="en">English</a><a class="pill" href="download.zh.html">下載</a><button class="menu" type="button" aria-expanded="false">選單</button>
+  <a href="#writing">書寫</a><a href="#features">功能</a><a href="#import">支援格式</a><a href="#faq">常見問題</a><a href="app/">網頁版</a><a class="lang" href="index.html" lang="en">English</a><a class="pill" href="download.zh.html">下載</a><a href="https://hue-auo.github.io/index.zh.html">工作室</a><button class="menu" type="button" aria-expanded="false">選單</button>
 </div></nav>
 
-<main id="top">
+<!--short--><main id="top">
 <!-- 1. 一句話說明與下載 + 互動翻頁書 -->
 <header class="hero">
   <p class="eyebrow">AlphaBook 0.1.0 Beta · Windows、Android、iPhone 與 iPad</p>
   <h1>像翻開一本書，<br>提筆即可記錄。</h1>
-  <p class="lead">一本留在您裝置上的手寫筆記本：具備封面與翻頁，提供全圓快捷環（觸控筆按鍵）與可移動工具列，支援 PDF、圖片與三星筆記（.sdocx，不含上鎖筆記）匯入，AI 預設關閉。</p>
+  <p class="lead">可翻頁的手寫筆記，資料留在您的裝置。</p>
   <p class="act">
     <a class="pill big" href="download.zh.html">下載 AlphaBook</a>
     <a class="more" href="#like-a-book">了解細節</a>
@@ -42,17 +42,18 @@
       <button type="button" data-book="next">下一頁</button>
       <button type="button" data-book="cover">闔上封面</button>
     </div>
-    <p class="book-hint">可用滑鼠或手指在頁面左右拖曳或點擊翻頁，也可按鍵盤方向鍵操作。</p>
+    
   </div>
 </header>
 
 <!-- 2. 像真的書（翻頁、開闔） -->
 <section class="s" id="film"><div class="w center"><h2>30 秒介紹</h2><div class="stage"><video controls playsinline preload="none" poster="book.zh.webp"><source src="book.zh.mp4" type="video/mp4"></video></div></div></section>
+<section class="s grey" id="features"><div class="w center"><h2>功能</h2><div class="six feats"><div><h3>書寫</h3><p>鋼筆、鉛筆、毛筆、螢光筆，塗抹即可擦除。</p></div><div><h3>整理</h3><p>圈選移動、形狀校正、文字、便利貼、膠帶與尺。</p></div><div><h3>錄音與逐字稿</h3><p>錄音對應筆跡，並在裝置上轉成文字。</p></div><div><h3>掃描文件</h3><p>拍照後自動校正邊緣。</p></div><div><h3>無邊際白板</h3><p>不受頁面限制，適合構想與討論。</p></div><div><h3>影像繪圖</h3><p>圖層、筆刷、選取、填色與調色。</p></div><div><h3>搜尋</h3><p>搜尋打字、PDF 與簡報內容；加裝套件後可搜尋手寫。</p></div><div><h3>AI 整理</h3><p>將投影片與演講整理成筆記，使用您選擇的模型。</p></div><div><h3>附加套件</h3><p>LaTeX、文字辨識、函數圖形、電路、力學、化學與圖表。</p></div></div></div></section>
 <section class="s grey" id="like-a-book"><div class="w split">
   <div>
     <h2>封面與翻頁，<br>如同實體筆記本。</h2>
-    <p>AlphaBook 以實體筆記本的結構來整理閱讀與書寫。從封面展開內頁，以翻頁方式閱讀與書寫。</p>
-    <p>您可以依照手上的螢幕與習慣，在雙頁攤開與單頁模式之間切換；書脊與頁緣留白讓左右頁分明，便於前後對照。</p>
+    <p>支援單頁與雙頁檢視。</p>
+    
   </div>
   <figure class="shot open"><img src="img/book-open.webp" width="1200" height="1308" alt="翻頁中的筆記" loading="lazy" decoding="async"></figure>
 </div></section>
@@ -60,7 +61,7 @@
 <!-- 3. 寫字的感覺（筆、快捷圓環、書寫聲音） -->
 <section class="s" id="writing"><div class="w">
   <h2>多種筆具，<br>一環切換。</h2>
-  <p class="lead">提供鋼筆、原子筆、螢光筆與橡皮擦等常用筆具。按住觸控筆側鍵，快捷圓環會在筆尖旁展開，移到工具上即可換筆、換色或調整粗細，每個位置都可以自訂；亦可開啟紙張書寫聲音，或在安靜場合隨時關閉。</p>
+  <p class="lead">在筆尖旁換筆、換色與調整粗細，內容可自訂。</p>
 
   <figure class="shot ring"><img src="img/book-ring.webp" width="1120" height="960" alt="快捷圓環與橡皮擦的第二層" loading="lazy" decoding="async"></figure>
 </div></section>
@@ -69,8 +70,8 @@
 <section class="s grey" id="organize"><div class="w split flip">
   <div>
     <h2>書架、資料夾、<br>封面與紙張範本。</h2>
-    <p>所有筆記本陳列在書架上，也能放進多層資料夾依科目或專案歸類。每本筆記都可以自訂封面樣式與名稱，便於辨識。</p>
-    <p>內建空白、橫線、方格、點陣等常用紙張範本，同一本筆記裡也能依頁面需要更換不同底紙。</p>
+    <p>自訂封面與紙張，並以資料夾分類。</p>
+    
   </div>
   <figure class="shot shelf"><img src="img/book-shelf.webp" width="1600" height="930" alt="書架" loading="lazy" decoding="async"></figure>
 </div></section>
@@ -78,53 +79,39 @@
 <!-- 5. 手機、平板、摺疊機 -->
 <section class="s" id="devices"><div class="w">
   <h2>手機、平板與摺疊機，<br>自動調整版面。</h2>
-  <p class="lead">版面依螢幕大小與比例調整。</p>
+  
   <div class="fit three">
     <div>
       <h3>手機</h3>
-      <p>採單頁直式版面，工具與顏色位於畫面下方，可單手操作。</p>
+      <p>單頁直式，可單手操作。</p>
     </div>
     <div>
       <h3>平板</h3>
-      <p>可選單頁或雙頁並排，適合搭配觸控筆長時間書寫、閱讀 PDF 與對照抄寫重點。</p>
+      <p>單頁或雙頁，適合長時間書寫。</p>
     </div>
     <div>
       <h3>摺疊機</h3>
-      <p>外螢幕適合快速記錄，展開後版面依內螢幕重新排列。</p>
+      <p>外螢幕快速記錄，展開後自動重新排列。</p>
     </div>
   </div>
   <figure class="shot foldable"><img src="img/book-devices.webp" width="1800" height="693" alt="手機、摺疊機與平板的版面" loading="lazy" decoding="async"></figure>
 </div></section>
 
 <!-- 6. 匯入 PDF 與三星筆記 -->
-<section class="s grey" id="import"><div class="w">
-  <h2>匯入 PDF 與三星筆記。</h2>
-  <p class="lead">將講義、文件與既有筆記匯入 AlphaBook，進行閱讀與批註。</p>
-  <div class="bento">
-    <div>
-      <h3>匯入 PDF 與圖片</h3>
-      <p>支援匯入 PDF 與圖片檔案進行閱讀與書寫批註；多張圖片可並排、裁切與旋轉。</p>
-    </div>
-    <div>
-      <h3>可匯入三星筆記（.sdocx）</h3>
-      <p>支援匯入三星筆記（Samsung Notes）的 .sdocx 檔案；已上鎖的筆記無法匯入。</p>
-      <p class="callout-line">說明：此處提及三星筆記僅說明可匯入的檔案格式，不做比較；AlphaBook 為獨立作品，與三星（Samsung）沒有任何隸屬、贊助或背書關係。</p>
-    </div>
-  </div>
-</div></section>
+<section class="s grey" id="import"><div class="w narrow"><h2>支援格式</h2><table class="plain"><tr><th>匯入</th><td>PDF、圖片、Word、PowerPoint、Excel、CSV、Markdown、HTML、EPUB、字幕檔、三星筆記（.sdocx）、Xournal++（.xopp）</td></tr><tr><th>匯出</th><td>PDF、圖片、可編輯的 PowerPoint；繪圖可存為 PNG 與保留圖層的 ORA</td></tr><tr><th>備份</th><td>.noteplus，包含筆跡與錄音，匯入後可繼續編輯</td></tr><tr><th>GoodNotes</th><td>不支援原生檔案，請先匯出為 PDF</td></tr></table></div></section>
 
 <!-- 7. 資料留在裝置上 -->
 <section class="s" id="local-data"><div class="w">
   <h2>資料留在您的裝置上。</h2>
-  <p class="lead">我們沒有伺服器，不蒐集也不保存您的資料。書寫與整理可完全離線使用。</p>
+  
   <div class="bento">
     <div>
       <h3>免註冊、不追蹤</h3>
-      <p>不需建立帳號，不蒐集使用行為或統計資料。</p>
+      <p>不需帳號，不蒐集使用資料。</p>
     </div>
     <div>
       <h3>本機存放，隨時帶走</h3>
-      <p>所有筆記、封面設定與匯入的 PDF 都儲存在您的裝置內，離線也能完整使用，並可隨時匯出備份。</p>
+      <p>離線使用，可隨時匯出備份。</p>
     </div>
   </div>
 </div></section>
@@ -132,41 +119,41 @@
 <!-- 8. AI 預設關閉 -->
 <section class="s grey" id="ai-off"><div class="w narrow center">
   <h2>AI 預設關閉。</h2>
-  <p class="lead">AlphaBook 不會主動提出 AI 建議，也不會自行傳送您的筆記。</p>
-  <p class="cap">AI 預設關閉。文字辨識、逐字稿與圖片放大在裝置上執行；整理重點與寫成筆記，由您電腦上的模型或您自行設定的 AI 服務處理，只有在您要求時才會傳送內容。</p>
+  
+  <p class="cap">只有在您要求時才會執行。使用雲端 AI 服務時，僅傳送您選取的內容。</p>
 </div></section>
 
 <!-- 9. 支援裝置與已知限制 -->
 <section class="s" id="limits"><div class="w narrow">
   <h2>支援裝置與已知限制</h2>
   <table class="plain">
-    <tr><th>版本與系統</th><td>AlphaBook 0.1.0 Beta。Windows 11 以安裝檔提供，Android 11 以上的手機、平板與摺疊機以 APK 提供，iPhone 與 iPad 以描述檔加入主畫面。</td></tr>
-    <tr><th>輸入方式</th><td>支援手指與觸控筆；具有按鍵的觸控筆可開啟全圓快捷環，實際支援情形依裝置硬體而異。</td></tr>
-    <tr><th>三星筆記匯入</th><td>僅支援匯入 .sdocx 檔案，已上鎖的筆記無法匯入；與三星沒有隸屬、贊助或背書關係。</td></tr>
-    <tr><th>同步與備份</th><td>目前沒有同步功能。每一頁以獨立檔案儲存在裝置上，移除 App 會一併刪除筆記，請先匯出備份。</td></tr>
-    <tr><th>筆記鎖定</th><td>支援指紋、臉部辨識或密碼鎖定，僅隱藏筆記，不會加密檔案。</td></tr>
-    <tr><th>書寫聲音</th><td>預設關閉，可於設定中自行開啟；播放音量跟隨裝置音效與音量設定。</td></tr>
+    <tr><th>版本與系統</th><td>Windows 11、Android 11 以上、iPhone 與 iPad（描述檔）</td></tr>
+    
+    
+    <tr><th>同步與備份</th><td>沒有同步功能。移除 App 會刪除筆記，請先匯出備份。</td></tr>
+    <tr><th>筆記鎖定</th><td>僅隱藏筆記，不會加密檔案。</td></tr>
+    
     <tr><th>介面語言</th><td>中文與英文。</td></tr>
-    <tr><th>測試狀態</th><td>目前僅於模擬器與少數人測試；在多種裝置上長期使用的穩定度尚未經過驗證。</td></tr>
+    <tr><th>測試狀態</th><td>早期版本，可能不穩定。</td></tr>
   </table>
 </div></section>
 
 <!-- 10. 常見問題 -->
 <section class="s grey" id="faq"><div class="w narrow">
   <h2>常見問題</h2>
-  <details><summary>AlphaBook 什麼時候推出？</summary><p>AlphaBook 0.1.0 Beta 於 2027 年 1 月 1 日與 AlphaZet 一同發表；安裝步驟請見<a href="download.zh.html">下載頁</a>。</p></details>
-  <details><summary>需要登入帳號或連網才能用嗎？</summary><p>不需要。所有筆記都儲存在您的裝置上，離線即可書寫、翻頁與整理。只有下載套件，以及使用您設定的 AI 服務時才需要網路。</p></details>
-  <details><summary>沒有觸控筆可以用嗎？</summary><p>可以。手指即可翻頁、書寫與使用可移動工具列；若搭配具有按鍵的觸控筆，也可開啟全圓快捷環。</p></details>
-  <details><summary>AI 功能會在背景讀取我的筆記嗎？</summary><p>不會。AI 預設關閉，只有在您要求時才執行。只有您自行匯出或分享檔案，或將選取的頁面交給您設定的 AI 服務時，筆記才會離開裝置。</p></details>
-  <details><summary>移除 App 會刪除我的筆記嗎？</summary><p>會。每一頁以獨立檔案儲存在裝置上，移除 App 會一併刪除筆記；移除或換機前請務必先匯出備份。此外，筆記鎖定（指紋、臉部辨識或密碼）僅隱藏筆記，不會加密檔案。</p></details>
-  <details><summary>可以匯入三星筆記嗎？AlphaBook 與三星有合作嗎？</summary><p>可匯入三星筆記的 .sdocx 檔案，已上鎖的筆記無法匯入。AlphaBook 由無限響應工作室獨立製作，與三星沒有隸屬、贊助或背書關係。</p></details>
-  <details><summary>有 iPad 或 Windows 版本嗎？</summary><p>有。Windows 11 使用安裝檔；iPhone 與 iPad 使用描述檔，從主畫面開啟網頁版，收不到 Apple Pencil 點兩下的動作。</p></details>
+  
+  <details><summary>需要登入帳號或連網才能用嗎？</summary><p>不需要。只有下載套件或使用雲端 AI 時才需連網。</p></details>
+  
+  <details><summary>AI 功能會在背景讀取我的筆記嗎？</summary><p>不會，只有在您要求時才執行。</p></details>
+  <details><summary>移除 App 會刪除我的筆記嗎？</summary><p>會，請先匯出備份。</p></details>
+  
+  <details><summary>有 iPad 或 Windows 版本嗎？</summary><p>有，安裝方式請見下載頁。</p></details>
 </div></section>
 
 <section class="s center" id="get"><div class="w narrow">
   <img src="logo.png" alt="" width="84" height="84">
   <h2>開始使用 AlphaBook。</h2>
-  <p class="lead">2027 年 1 月 1 日發表。與 AlphaZet 同為無限響應工作室作品。</p>
+  
   <p class="act">
     <a class="pill big" href="download.zh.html">前往下載頁</a>
     <a class="more" href="https://hue-auo.github.io/index.zh.html">認識工作室</a>
