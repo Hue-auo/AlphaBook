@@ -17,8 +17,8 @@
 <link rel="stylesheet" href="book.css">
 </head><body>
 <nav><div class="w">
-  <a class="brand" href="index.zh.html"><img src="logo.png" alt="" width="22" height="22">AlphaBook</a>
-  <a href="index.zh.html#writing">書寫</a><a href="index.zh.html#import">匯入</a><a href="index.zh.html#faq">常見問題</a><a href="app/">網頁版</a><span class="nav-sep" aria-hidden="true"></span><a href="https://hue-auo.github.io/AlphaZet/index.zh.html">AlphaZet</a><a href="https://hue-auo.github.io/index.zh.html">工作室</a><a href="https://hue-auo.github.io/launch/index.zh.html">最新發表</a><a class="lang" href="download.html" lang="en">English</a><a class="pill" href="download.zh.html" aria-current="page">下載</a><button class="menu" type="button" aria-expanded="false">選單</button>
+  <a class="back" href="https://hue-auo.github.io/index.zh.html">‹ 返回</a><a class="brand" href="index.zh.html"><img src="logo.png" alt="" width="22" height="22">AlphaBook</a>
+  <a href="index.zh.html#writing">書寫</a><a href="index.zh.html#import">匯入</a><a href="index.zh.html#faq">常見問題</a><a href="app/">網頁版</a><a class="lang" href="download.html" lang="en">English</a><a class="pill" href="download.zh.html" aria-current="page">下載</a><button class="menu" type="button" aria-expanded="false">選單</button>
 </div></nav>
 <main id="top"><header class="hero small"><img src="logo.png" alt="" width="84" height="84"><h1>下載 AlphaBook</h1><p class="lead">AlphaBook 0.1.0 Beta</p></header>
 <section class="s first" id="book"><div class="w narrow"><p class="lead">手寫筆記，適用 Windows、Android、iPhone 與 iPad。筆記留在您的裝置上。</p><p class="act"><a class="pill big" href="https://github.com/Hue-auo/AlphaBook/releases/latest/download/AlphaBook-Setup.exe">Windows · 6 MB</a> <a class="pill big" href="https://github.com/Hue-auo/AlphaBook/releases/latest/download/AlphaBook.apk">Android · 4 MB</a> <a class="pill big" href="app/AlphaBook.mobileconfig">iPhone／iPad 描述檔</a></p>
@@ -44,4 +44,4 @@
   </p>
 </div></footer>
 <script src="parts.js"></script><script src="web.js"></script><script src="book.js"></script>
-</body></html>
+<script>document.querySelector('.back')?.addEventListener('click',e=>{if(history.length>1&&document.referrer.startsWith(location.origin)){e.preventDefault();history.back()}})</script></body></html>
