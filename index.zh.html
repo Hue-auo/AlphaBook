@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="book.css">
 </head><body>
 <nav><div class="w">
-  <a class="back" href="https://hue-auo.github.io/index.zh.html">‹ 返回</a><a class="brand" href="index.zh.html"><img src="logo.png" alt="" width="22" height="22">AlphaBook</a>
+  <a class="back" hidden href="https://hue-auo.github.io/index.zh.html">‹ 返回</a><a class="brand" href="index.zh.html"><img src="logo.png" alt="" width="22" height="22">AlphaBook</a>
   <a href="#writing">書寫</a><a href="#import">匯入</a><a href="#faq">常見問題</a><a href="app/">網頁版</a><a class="lang" href="index.html" lang="en">English</a><a class="pill" href="download.zh.html">下載</a><button class="menu" type="button" aria-expanded="false">選單</button>
 </div></nav>
 
@@ -193,4 +193,4 @@
   </p>
 </div></footer>
 <script src="parts.js"></script><script src="web.js"></script><script src="book.js"></script>
-<script>document.querySelector('.back')?.addEventListener('click',e=>{if(history.length>1&&document.referrer.startsWith(location.origin)){e.preventDefault();history.back()}})</script></body></html>
+<script>(()=>{const b=document.querySelector('.back');if(!b)return;const see=()=>{b.hidden=!(document.referrer.startsWith(location.origin+'/')&&history.length>1&&(!window.navigation||navigation.canGoBack))};see();addEventListener('pageshow',see);b.addEventListener('click',e=>{e.preventDefault();history.back()})})()</script></body></html>
