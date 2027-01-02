@@ -1499,6 +1499,8 @@ const Board = (() => {
     return {
       open, close, draw, pan, zoomAt, toPage, toScreen,
       changed, fitAll, home, box, snapshot,
+      // What lies in this part of the board, without looking at everything.
+      around: (x0, y0, x1, y1) => index.queryItems(x0, y0, x1, y1),
       glide, stop, exportPdf
     };
   };

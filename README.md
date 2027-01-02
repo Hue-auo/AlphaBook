@@ -4,7 +4,7 @@
 
 ## 繁體中文
 
-手寫筆記，適用 Windows、Android、iPhone 與 iPad。目前為 0.1.0 Beta，屬早期版本，可能不穩定，請定期備份重要的筆記。
+手寫筆記，適用 Windows、Android、iPhone 與 iPad。目前為 1.1.0 Beta，屬早期版本，可能不穩定，請定期備份重要的筆記。
 
 - [下載與安裝步驟](https://hue-auo.github.io/AlphaBook/download.zh.html)
 - [網頁版](https://hue-auo.github.io/AlphaBook/app/)
@@ -16,7 +16,7 @@
 
 ## English
 
-Handwritten notes for Windows, Android, iPhone and iPad. This is 0.1.0 Beta, an early version that may be unstable. Please back up notes that matter.
+Handwritten notes for Windows, Android, iPhone and iPad. This is 1.1.0 Beta, an early version that may be unstable. Please back up notes that matter.
 
 - [Downloads and steps](https://hue-auo.github.io/AlphaBook/download.html)
 - [Web version](https://hue-auo.github.io/AlphaBook/app/)

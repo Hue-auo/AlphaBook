@@ -1025,7 +1025,8 @@
   const dry = () => { lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, live.width, live.height); };
   const rub = (q) => {
     const r = pen.eraser.r / z, p = cur.p;
-    for (const s of Object.values(p.items)) if (!s.lock && (!pen.eraser.mark || s.k === "marker") && Ink.near(s, q[0], q[1], r)) {
+    const m = r + 40, there = p.board ? board.around(q[0] - m, q[1] - m, q[0] + m, q[1] + m).filter((s) => p.items[s.id] === s) : Object.values(p.items);
+    for (const s of there) if (!s.lock && (!pen.eraser.mark || s.k === "marker") && Ink.near(s, q[0], q[1], r)) {
       const keep = pen.eraser.whole ? [] : Ink.cut(s, q[0], q[1], r);
       delete p.items[s.id];
       const was = cur.add.indexOf(s);
@@ -2562,6 +2563,10 @@
             seg([["", T("冰川藍", "Glacier blue")], ["orange", T("暖橘", "Warm orange")]], mem.npTheme || "", (v) => { if (v) mem.npTheme = v; else delete mem.npTheme; colours(); }),
           ],
 
+          h("div", { class: "cap2" }, T("備份", "Backup")),
+          h("div", { class: "group2" }, h("div", { class: "backup" },
+            h("button", { type: "button", onclick: async () => { try { const l = (await store.list()).filter((n) => !n.trash), shutOne = l.find((n) => n.lock); if (!l.length) return say(T("還沒有筆記", "No notes yet")); if (shutOne && canLock() && !(await unlock(shutOne.title))) return; await giveAll(l, false); } catch (e) { oops(e); } } }, T("備份全部筆記", "Back up all notes")), h("button", { type: "button", onclick: () => { d.remove(); bringIn().catch(oops); } }, T("還原備份", "Restore a backup")))),
+
           ba && [
             h("div", { class: "cap2" }, T("三星筆記自動匯入資料夾", "Samsung Notes auto-import folder")),
             h("div", { class: "group2 watch-box" },
@@ -2675,6 +2680,10 @@
         h("button", { type: "button", class: edgeNow() === e ? "on" : "", onclick: () => { shut(); setEdge(e); } }, w))));
   };
 
+  const barName = (e) => e.id.replace(/^t-/, "");
+  const BAR = () => [["pen", pen.k || "pen", T("筆", "Pen")], ["marker", "marker", T("螢光筆", "Highlighter")], ["eraser", "eraser", T("橡皮擦", "Eraser")], ["lasso", "lasso", T("套索", "Lasso")], ["text", "text", T("文字", "Text")], ["insert", "image", T("圖片與素材", "Images & Elements")], ["shape", "shape", T("形狀", "Shape")], isBoard() && ["link", "connect", T("連接線", "Connection")], ["rec", "mic", T("錄音", "Recording")]].filter(Boolean);
+  // The tools the reader took off the toolbar stay one tap away, under Accessories.
+  const offBar = () => { const off = safeJson(mem.npBar, {})?.off || []; return BAR().filter((x) => off.includes(x[0])).map(([k, n, w]) => row(n, w, () => { const at = { currentTarget: $("#t-kit") }; if (k === "insert") insert(at.currentTarget); else if (k === "rec") recMenu(at); else setTool(k); })); };
   const tools = () => {
     const r2 = $(".bar-tools"), box = $(".props");
     if (!r2) return;
@@ -2737,6 +2746,12 @@
       items.push(kitBtn);
     }
 
+    const mine = safeJson(mem.npBar, null);
+    if (mine) {
+      const byName = new Map(items.filter((e) => e && e.id && e !== kitBtn).map((e) => [barName(e), e]));
+      for (const k of [...(mine.order || [])].reverse()) if (byName.has(k)) { const e = byName.get(k); items.splice(items.indexOf(e), 1); items.unshift(e); }
+      items = [...items.filter((e) => e && e.id && e !== kitBtn && !(mine.off || []).includes(barName(e))), h("span", { class: "sep" }), kitBtn];
+    }
     fill1(r2, h("div", { class: "tool-group" }, items));
     const own = pen.tool === "text" ? textControls() : buildActiveControls();
     box.hidden = !own.length;
@@ -3016,7 +3031,7 @@
   const tidyView = async () => { const p = pages.get(note.pages[nowPage()]); if (p.bg) return arrange(); const n0 = note, raw1 = Ink.clean(p); await extras.tidy(raw1, null, (q) => { if (note !== n0 || !pages.has(p.id)) return; const was = Object.values(p.items), now = Object.values(q.items || {}).map((s) => ({ ...s, id: Ink.id() })); change(p, now, was); }); };
   const photoIn = async (l) => { const f = l?.length ? l : await pick("image/*"); if (!f.length) return; const b = await extras.photo(f); if (!b) return; if (!note) await create(); await putIn([new File([b], "board.jpg", { type: "image/jpeg" })]); };
   const mindIn = async (old) => { if (!old && paperText?.on) return paperHost.mind(); const n0 = note, m = await extras.mind(old?.pk.d); if (!m || note !== n0) return; await putFigure(m, old); };
-  const kit = (b) => menu(b, deviceMode === "phone" && row("search", T("筆記內搜尋", "Search in note"), () => toggleNoteSearch()), digest && deviceMode === "phone" && !isBoard() && row("spark", T("整理成筆記", "Make a note of this"), () => flush().then(() => digest.open(note)).catch(oops)), extras && row("tidy", T("自動排版（預覽）", "Arrange with a preview"), () => tidyView().catch(oops)), row("tidy", T("整理這一頁的排版", "Arrange this page"), arrange), ai.is("text") && plan.has("handwritingRead") && row("text", T("這一頁轉文字", "This page to text"), () => { const p = pages.get(note.pages[nowPage()]); toText(Object.values(p.items), p); }), ai.is("gist") && plan.has("localModel") && row("outline", T("摘出這一頁的重點", "Main points"), () => { const p = pages.get(note.pages[nowPage()]); toText(Object.values(p.items), p, true); }), row("tape", T("膠帶：遮住答案", "Tape: cover answers"), () => setTool("tape")), row("laser", T("雷射筆", "Laser pointer"), () => setTool("laser")), row("ruler", ruler ? T("收起尺", "Put the ruler away") : T("尺", "Ruler"), setRuler), row("clock", T("計時器", "Timer"), () => timerMenu(b)), row("eye", read ? T("離開唯讀模式", "Exit reading mode") : T("唯讀模式", "Reading only"), () => setRead(!read)), h("button", { type: "button", class: "row", onclick: () => ai.panel(b) }, icon("spark"), h("span", {}, T("AI 功能", "AI functions")), h("small", { class: "aside" }, ai.count() ? String(ai.count()) : T("關閉", "Off"))));
+  const kit = (b) => menu(b, ...offBar(), deviceMode === "phone" && row("search", T("筆記內搜尋", "Search in note"), () => toggleNoteSearch()), digest && deviceMode === "phone" && !isBoard() && row("spark", T("整理成筆記", "Make a note of this"), () => flush().then(() => digest.open(note)).catch(oops)), extras && row("tidy", T("自動排版（預覽）", "Arrange with a preview"), () => tidyView().catch(oops)), row("tidy", T("整理這一頁的排版", "Arrange this page"), arrange), ai.is("text") && plan.has("handwritingRead") && row("text", T("這一頁轉文字", "This page to text"), () => { const p = pages.get(note.pages[nowPage()]); toText(Object.values(p.items), p); }), ai.is("gist") && plan.has("localModel") && row("outline", T("摘出這一頁的重點", "Main points"), () => { const p = pages.get(note.pages[nowPage()]); toText(Object.values(p.items), p, true); }), row("tape", T("膠帶：遮住答案", "Tape: cover answers"), () => setTool("tape")), row("laser", T("雷射筆", "Laser pointer"), () => setTool("laser")), row("ruler", ruler ? T("收起尺", "Put the ruler away") : T("尺", "Ruler"), setRuler), row("clock", T("計時器", "Timer"), () => timerMenu(b)), row("eye", read ? T("離開唯讀模式", "Exit reading mode") : T("唯讀模式", "Reading only"), () => setRead(!read)), h("button", { type: "button", class: "row", onclick: () => ai.panel(b) }, icon("spark"), h("span", {}, T("AI 功能", "AI functions")), h("small", { class: "aside" }, ai.count() ? String(ai.count()) : T("關閉", "Off"))), row("adjust", T("自訂工具列", "Customise the toolbar"), () => { const l = [...document.querySelectorAll(".bar-tools .b")].map(barName), at = (x) => (l.includes(x[0]) ? l.indexOf(x[0]) : 99); arranger($("#t-kit"), BAR().sort((a, b) => at(a) - at(b)), "npBar", tools); }));
 
   // ───────────────────────── multi-note tabs & opening a note ─────────────────────────
   // A painting and a typed note each take the whole window; `easel.live` is the one that is open.
@@ -3406,6 +3421,8 @@
   const faces = new Map(), face = (u) => { let i = faces.get(u); if (!i) { i = new Image(); i.src = u; faces.set(u, i); if (faces.size > 60) faces.delete(faces.keys().next().value); } return i; };
   const facePic = async (f) => { const b = await createImageBitmap(f), e = document.createElement("canvas"), W = 420, H2 = 560, k = Math.max(W / b.width, H2 / b.height); e.width = W; e.height = H2; const g = e.getContext("2d"); g.imageSmoothingQuality = "high"; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H2); g.drawImage(b, (W - b.width * k) / 2, (H2 - b.height * k) / 2, b.width * k, b.height * k); b.close(); const u = e.toDataURL("image/jpeg", 0.84); e.width = 0; return u; };
   const coverOf = (c, w, k = 1.32, name = "") => {
+    // A cover that cannot be read is a plain one: one damaged note must not close the whole shelf.
+    if (!/^#[0-9a-f]{6}$/i.test(c?.c ?? "")) c = { ...c, c: TONES[0] };
     if (c.s === "pic" && c.pic) {
       const e3 = h("canvas", { width: w * 2, height: Math.round(w * 2 * k) }), q3 = e3.getContext("2d"), i = face(c.pic), put = () => { const W = e3.width, H3 = e3.height, z3 = Math.max(W / i.naturalWidth, H3 / i.naturalHeight); q3.imageSmoothingQuality = "high"; q3.drawImage(i, (W - i.naturalWidth * z3) / 2, (H3 - i.naturalHeight * z3) / 2, i.naturalWidth * z3, i.naturalHeight * z3); if (c.t && name) { q3.fillStyle = "rgba(20,24,30,.55)"; q3.fillRect(0, H3 * 0.8, W, H3 * 0.2); q3.fillStyle = "#fff"; q3.textBaseline = "middle"; q3.font = `600 ${W * 0.085}px system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif`; q3.fillText(name, W * 0.07, H3 * 0.9, W * 0.86); } };
       q3.fillStyle = c.c || "#434c5a"; q3.fillRect(0, 0, e3.width, e3.height); if (i.complete && i.naturalWidth) put(); else i.addEventListener("load", put, { once: true }); return e3;
@@ -3575,7 +3592,11 @@
     const used = new Set(), files = [];
     for (const n of l) { let w = n.title.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80) || "AlphaBook", k = 2; const w0 = w; while (used.has(w)) w = `${w0} ${k++}`; used.add(w); const b = await packed(n, pdf); files.push(new File([b], `${w}.${pdf ? "pdf" : "noteplus"}`, { type: b.type || (pdf ? "application/pdf" : "application/zip") })); }
     if (files.length === 1) return give(files[0], files[0].name);
-    if (navigator.canShare?.({ files }) && TOUCH) return navigator.share({ files });
+    if (!pdf) {
+      const inner = await Promise.all(files.map(async (f, i) => [[...(l[i].folderId ? Folders.pathName(folders, l[i].folderId) : "").split("/").filter(Boolean).map((w) => w.replace(/[\\/:*?"<>|]/g, "-")), f.name].join("/"), new Uint8Array(await f.arrayBuffer())])), d = new Date(), p2 = (v) => String(v).padStart(2, "0");
+      return give(Paper.bundle(inner), `AlphaBook ${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.zip`);
+    }
+    if (navigator.canShare?.({ files }) && matchMedia("(pointer:coarse)").matches) try { return await navigator.share({ files }); } catch (e) { if (e?.name === "AbortError") return; }
     for (const f of files) await (PC ? give(f, f.name) : keep(f));
   };
   const twinNote = async (n) => {
@@ -3589,7 +3610,8 @@
   const pickActs = (keys) => {
     const ns = keys.filter((k) => k[0] === "n").map((k) => notes.find((n) => n.id === k.slice(2))).filter(Boolean), fs = keys.filter((k) => k[0] === "f").map((k) => Folders.byId(folders, k.slice(2))).filter(Boolean), all = ns.length + fs.length;
     const run = (fn) => async (b) => { try { if ((await fn(b)) !== false) { picks.end(); await library(); } } catch (e) { oops(e); await library(); } };
-    const open1 = async () => !canLock() || !ns.some((n) => n.lock) || (await unlock(ns.find((n) => n.lock).title));
+    const inside = new Set(fs.flatMap((f) => [f.id, ...Folders.descendantIds(folders, f.id)])), deep = [...ns, ...notes.filter((n) => !n.trash && inside.has(n.folderId) && !ns.includes(n))];
+    const open1 = async () => !canLock() || !deep.some((n) => n.lock) || (await unlock(deep.find((n) => n.lock).title));
     const saveAll = async (f) => { for (const n of ns) { f(n); n.updated = Date.now(); await store.saveNote(n); } };
     if (shelf === "bin") return [
       ["undo", T("還原", "Restore"), run(() => saveAll((n) => { n.trash = 0; }))],
@@ -3603,7 +3625,7 @@
       }))],
       ["star", stars ? T("取消最愛", "Unfavourite") : T("最愛", "Favourite"), run(() => saveAll((n) => { n.star = !stars; })), { off: !plain }],
       canLock() && ["lock", locks ? T("解除上鎖", "Unlock") : T("上鎖", "Lock"), run(async () => { if (!(await unlock(ns[0].title))) return false; await saveAll((n) => { n.lock = !locks; if (!locks) n.words = ""; }); }), { off: !plain }],
-      ["share", T("分享", "Share"), (b) => menu(b, ns.every((n) => !n.kind) && row("print", "PDF", run(async () => { if (!(await open1())) return false; await giveAll(ns, true); })), row("save", T("備份檔", "Backup file"), run(async () => { if (!(await open1())) return false; await giveAll(ns, false); }))), { off: !plain, pop: true }],
+      ["share", T("分享", "Share"), (b) => menu(b, plain && ns.every((n) => !n.kind) && row("print", "PDF", run(async () => { if (!(await open1())) return false; await giveAll(ns, true); })), row("save", T("備份檔", "Backup file"), run(async () => { if (!(await open1())) return false; await giveAll(deep, false); }))), { off: !deep.length, pop: true }],
       digest && ["spark", T("整理成筆記", "Make a note of this"), async () => { const n = ns[0]; picks.end(); if (await open1()) digest.open(n); }, { off: !(all === 1 && plain && !n0kind(ns[0])) }],
       ["bin", T("刪除", "Delete"), async (b) => {
         if (fs.length === 1 && !ns.length) return deleteFolderDialog(fs[0]);
@@ -3625,6 +3647,19 @@
   const picks = Pick({ T, h, icon, menu, shut, app, acts: pickActs, changed: () => {} });
   const eye = new IntersectionObserver((l) => { for (const x of l) if (x.isIntersecting) { eye.unobserve(x.target); const f = x.target.due; x.target.due = null; f?.(); } }, { rootMargin: "300px" });
   const sight = (e, f) => { e.due = f; eye.observe(e); };
+  // Covers are drawn when they come near the screen and given back when they are far: a shelf of some
+  // hundred notes would hold hundreds of megabytes of pictures otherwise.
+  const far = (n) => { const e = h("canvas", { width: 3, height: 4, style: `background:${/^#[0-9a-f]{6}$/i.test(n.cover.c ?? "") ? n.cover.c : TONES[0]}` }); e.of = n; near2.observe(e); return e; };
+  const near2 = new IntersectionObserver((l) => {
+    for (const x of l) {
+      const e = x.target, n = e.of;
+      if (!e.isConnected) { if (e.drawn) { near2.unobserve(e); e.width = 0; } continue; }
+      if (x.isIntersecting === !!e.drawn) continue;
+      near2.unobserve(e);
+      if (x.isIntersecting) { const c = coverOf(n.cover, 170, 4 / 3, n.title); c.of = n; c.drawn = true; e.replaceWith(c); near2.observe(c); }
+      else { e.replaceWith(far(n)); e.width = 0; }
+    }
+  }, { rootMargin: "400px", scrollMargin: "400px" });
 
   const Index = (() => {
     let busy = false;
@@ -3881,7 +3916,7 @@
     };
 
     const tile = (n) => {
-      const c = n.lock ? (n.cover ? coverOf(n.cover, 170, 4 / 3, n.title) : h("div", { class: "locked" }, icon("lock"))) : n.cover ? coverOf(n.cover, 170, 4 / 3, n.title) : n.thumb ? h("img", { src: n.thumb, alt: "", class: "art" }) : h("canvas");
+      const c = n.lock ? (n.cover ? far(n) : h("div", { class: "locked" }, icon("lock"))) : n.cover ? far(n) : n.thumb ? h("img", { src: n.thumb, alt: "", class: "art" }) : h("canvas");
       const bin = shelf === "bin";
       const e = h("div", {
         "data-id": n.id, "data-key": "n:" + n.id,
@@ -3895,7 +3930,7 @@
         }, "aria-label": n.title }, c, badge()),
         h("div", { class: "cap" },
           h("b", {}, n.lock && icon("lock"), TOUCH && n.star && h("i", { class: "starred", role: "img", "aria-label": T("最愛", "Favourite") }, icon("star")), n.title),
-          h("small", {}, bin ? T(`${when(n.trash)} 刪除`, `Deleted ${when(n.trash)}`) : [when(n.updated), n.kind === "paint" ? T("影像繪圖", "Painting") : n.kind === "doc" ? T("打字", "Typed") : T(`${n.pages.length} 頁`, `${n.pages.length} pages`), n.recs.length && T("有錄音", "Recording")].filter(Boolean).join(" · ")),
+          h("small", {}, bin ? T(`${when(n.trash)} 刪除`, `Deleted ${when(n.trash)}`) : [when(n.updated), n.kind === "paint" ? T("影像繪圖", "Painting") : n.kind === "doc" ? T("打字", "Typed") : T(`${n.pages.length} 頁`, `${n.pages.length} page${n.pages.length === 1 ? "" : "s"}`), n.recs.length && T("有錄音", "Recording")].filter(Boolean).join(" · ")),
           !TOUCH && !bin && btn("star", n.star ? T("移除最愛", "Remove from favourites") : T("加入最愛", "Add to favourites"), () => put({ ...n, star: !n.star }), { class: "fav" + (n.star ? " on" : "") }),
           !TOUCH && btn("more", T("筆記選單", "Note menu"), (ev) => menu(ev.currentTarget, ...(bin
             ? [row("undo", T("還原", "Restore"), () => put({ ...n, trash: 0 })), row("bin", T("永久刪除", "Delete for good"), () => removeNote(n))]
@@ -3983,7 +4018,7 @@
               btn("eye", T("檢視與排序", "View and order"), (e) => lookMenu(e.currentTarget), { class: "on-pop" }),
               btn("checkSquare", T("選取", "Select"), () => picks.begin()))),
           breadcrumbBar, tip, list)));
-    fill(); picks.watch(list, $(".shelf-head")); offer(); Index.run(() => { fill(); offer(); });
+    fill(); picks.watch(list, $(".shelf-head")); offer(); Index.run(() => { fill(); offer(); }); window.appNew?.();
   };
 
   const artMenu = () => {
@@ -4000,10 +4035,13 @@
       if (DOCS1.test(l[0].name)) return readOnly(l).catch(oops);
       await create(l[0].name.replace(/\.[^.]+$/, "")); const first = note?.pages[0]; await putIn(l, { plain: true }); if (!note) return; if (note.pages.length > 1 && !Object.keys(pages.get(first)?.items || {}).length && !pages.get(first)?.bg) { note.pages = note.pages.filter((p) => p !== first); note.gonePages = [...(note.gonePages || []), first]; pages.delete(first); layout(); go(0, true); touch(); side(); } await flush(); digest.open(note); }], ["paint", "brush2", T("影像繪圖", "Painting"), artMenu],
     matchMedia("(pointer:coarse)").matches && ["photo", "camera", T("拍照", "Photo"), photo], ["scan", "scan", T("掃描文件", "Scan"), scanNew], SdocxImport.bookApp() && ["samsung", "samsung", T("三星筆記", "Samsung Notes"), fromSamsung]].filter(Boolean);
-  const addMenu = (b) => {
-    const all = NEW(), was = safeJson(mem.npAdd, {}), known = (l) => (Array.isArray(l) ? l.filter((k) => all.some((x) => x[0] === k)) : []);
-    let order = [...new Set([...known(was.order), ...all.map((x) => x[0])])], off = new Set(known(was.off)), editing = false, g = null;
-    const grid = h("div", { class: "add-grid" }), foot = h("div", { class: "add-foot" }), keep1 = () => { mem.npAdd = JSON.stringify({ order, off: [...off] }); }, face1 = (x) => [h("i", {}, x[1] ? icon(x[1]) : Board.icon()), h("span", {}, x[2])];
+  const addMenu = (b) => arranger(b, NEW(), "npAdd");
+  // Tiles in the reader's own order, dragged to their place and switched on and off by a tap. With `after` they only
+  // arrange something else, which `after` draws again.
+  const arranger = (b, all, slot, after) => {
+    const was = safeJson(mem[slot], {}), known = (l) => (Array.isArray(l) ? l.filter((k) => all.some((x) => x[0] === k)) : []);
+    let order = [...new Set([...known(was.order), ...all.map((x) => x[0])])], off = new Set(known(was.off)), editing = !!after, g = null;
+    const grid = h("div", { class: "add-grid" }), foot = h("div", { class: "add-foot" }), keep1 = () => { mem[slot] = JSON.stringify({ order, off: [...off] }); after?.(); }, face1 = (x) => [h("i", {}, x[1] ? icon(x[1]) : Board.icon()), h("span", {}, x[2])];
     const move = (k, to) => { const i = order.indexOf(k); if (to < 0 || to >= order.length || i === to) return; const old = new Map([...grid.children].map((e) => [e.dataset.k, e.getBoundingClientRect()])); order.splice(i, 1); order.splice(to, 0, k); keep1();
       for (const q of order) grid.append(grid.querySelector(`[data-k="${q}"]`)); if (still2()) return;
       for (const e of grid.children) { if (e.dataset.k === g?.k) continue; const o = old.get(e.dataset.k), n = e.getBoundingClientRect(); if (o && (o.left !== n.left || o.top !== n.top)) e.animate([{ transform: `translate(${o.left - n.left}px,${o.top - n.top}px)` }, { transform: "none" }], { duration: 160, easing: "ease-out" }); } };
@@ -4024,7 +4062,7 @@
         const end = (v) => { if (!g || v.pointerId !== g.id) return; const moved = g.on; g = null; e.classList.remove("held"); e.style.transform = ""; if (!moved && v.type === "pointerup") flip(); };
         e.addEventListener("pointerup", end); e.addEventListener("pointercancel", end); return e;
       }));
-      fill1(foot, editing && h("button", { type: "button", onclick: () => { order = all.map((x) => x[0]); off.clear(); keep1(); show(); } }, T("還原預設", "Reset")), h("button", { type: "button", class: editing ? "main" : "", onclick: () => { editing = !editing; show(); } }, editing ? T("完成", "Done") : T("自訂", "Customise")));
+      fill1(foot, after && h("small", {}, T("拖曳排序，點一下顯示或隱藏", "Drag to arrange, tap to show or hide")), editing && h("button", { type: "button", onclick: () => { order = all.map((x) => x[0]); off.clear(); keep1(); if (after) { delete mem[slot]; after(); } show(); } }, T("還原預設", "Reset")), !after && h("button", { type: "button", class: editing ? "main" : "", onclick: () => { editing = !editing; show(); } }, editing ? T("完成", "Done") : T("自訂", "Customise")));
     };
     show(); menu(b, grid, foot);
   };

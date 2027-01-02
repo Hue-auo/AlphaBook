@@ -6,9 +6,11 @@
   const tellUser = (t) => { const e = document.createElement("div"); e.className = "say"; e.setAttribute("role", "status"); e.textContent = t; document.body.append(e); setTimeout(() => e.remove(), 7000); return e; };
   if (!navigator.serviceWorker) return void (document.body.textContent = T("請以 https 位址開啟 AlphaBook。", "Open AlphaBook at its https address."));
   // The first start waits until the worker answers for the notes; without it no page could be read.
-  const wait = document.createElement("div"); wait.style.cssText = "position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;font:16px system-ui;color:#5b6472";
+  const wait = document.createElement("div"); wait.style.cssText = "position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;gap:16px;font:16px system-ui;color:#5b6472";
   const slow = setTimeout(() => { wait.textContent = T("正在準備 AlphaBook", "Getting AlphaBook ready"); document.body.append(wait); }, 700);
-  const reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => { if (navigator.serviceWorker.controller) return null; throw e; });
+  const reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => null);
+  // Private windows and some company rules refuse it. Say so; a page that only waits helps nobody.
+  if (!reg && !navigator.serviceWorker.controller) { clearTimeout(slow); wait.textContent = T("此視窗不允許儲存筆記（例如無痕視窗），請改用一般視窗開啟 AlphaBook。", "This window does not allow notes to be kept (a private window, for example). Open AlphaBook in an ordinary window."); document.body.append(wait); return; }
   await new Promise((ok) => {
     if (navigator.serviceWorker.controller || reg?.active) return ok(); navigator.serviceWorker.ready.then(ok);
     const w = reg.installing || reg.waiting, lost = () => { if (w.state !== "redundant") return; clearTimeout(slow); const b = document.createElement("button"); b.type = "button"; b.style.cssText = "font:inherit;padding:10px 22px;border:0;border-radius:12px;background:#33415a;color:#fff"; b.textContent = T("重試", "Try again"); b.onclick = () => location.reload(); wait.replaceChildren(T("下載未完成，請檢查網路。", "The download did not finish; check the network."), b); document.body.append(wait); };
@@ -31,6 +33,17 @@
   }
   sessionStorage.removeItem("abReload");
   clearTimeout(slow); wait.remove();
+  // A new version waits until every window is closed, which an app on the home screen may never be. The shelf offers it;
+  // nobody is interrupted while writing.
+  window.appNew = () => {
+    if (!reg?.waiting || !navigator.serviceWorker.controller || !document.querySelector(".makenew") || document.querySelector(".newver")) return;
+    const e = document.createElement("div"), b = document.createElement("button"), x = document.createElement("button"); e.className = "newver"; e.setAttribute("role", "status");
+    b.type = x.type = "button"; b.textContent = T("更新", "Update"); x.textContent = T("稍後", "Later"); x.className = "later";
+    b.onclick = () => { b.disabled = true; navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true }); reg.waiting ? reg.waiting.postMessage("now") : location.reload(); };
+    x.onclick = () => { e.remove(); window.appNew = null; };
+    e.append(T("AlphaBook 有新版本", "A new AlphaBook is ready"), x, b); document.body.append(e);
+  };
+  reg?.addEventListener("updatefound", () => { const w = reg.installing; w?.addEventListener("statechange", () => { if (w.state === "installed") window.appNew?.(); }); });
   const kept = await navigator.storage?.persisted?.().catch(() => false);
   if (!kept) navigator.storage?.persist?.().catch(() => {});
 

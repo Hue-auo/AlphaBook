@@ -28,22 +28,65 @@ const Ink = (() => {
   const PENS = { ball: { least: 0.9, most: 1.1, curve: 0.75 }, fountain: { least: 0.55, most: 1.35, curve: 0.75 }, brush: { least: 0.25, most: 1.8, curve: 1.15 }, pencil: { least: 0.7, most: 1.15, curve: 0.9 }, marker: { least: 1, most: 1, curve: 1 }, tape: { least: 1, most: 1, curve: 1 } };
   const wide = (s, q) => { const k = PENS[s.k] || PENS.ball; return s.w * (k.least + (k.most - k.least) * Math.pow(clamp((q - 0.08) / 0.84, 0, 1), k.curve)); };
   // A filled outline: both sides follow the pressure, round at the ends.
+  let oCap = 0, oLx = new Float64Array(0), oLy = new Float64Array(0), oRx = new Float64Array(0), oRy = new Float64Array(0), oSeg = new Float64Array(0);
+  const ensureOutlineBuf = (n) => {
+    if (n <= oCap) return;
+    oCap = n <= 4096 ? Math.max(256, n * 2) : n;
+    oLx = new Float64Array(oCap);
+    oLy = new Float64Array(oCap);
+    oRx = new Float64Array(oCap);
+    oRy = new Float64Array(oCap);
+    oSeg = new Float64Array(oCap);
+  };
   const outline = (s, p = points(s)) => {
     const path = new Path2D(), n = p.length; if (!n) return path;
     if (s.k === "marker" || s.k === "tape" || s.d) { path.moveTo(p[0][0], p[0][1]); if (n === 1) path.lineTo(p[0][0] + 0.1, p[0][1]); for (let i = 1; i < n - 1; i++) path.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); if (n > 1) path.lineTo(p[n - 1][0], p[n - 1][1]); return path; }
-    let all = 0; for (let i = 1; i < n; i++) all += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
-    if (n === 1 || all < 0.4) { path.arc(p[0][0], p[0][1], Math.max(0.4, wide(s, p[n - 1][2]) / 2), 0, 7); return path; }
-    const L = [], R = []; let w = wide(s, p[0][2]) / 2, run = 0, tip = w, ux = 1, uy = 0; const taper = Math.min(5, all / 4);
-    for (let i = 1; i < n; i++) { const d0 = Math.hypot(p[i][0] - p[0][0], p[i][1] - p[0][1]); if (d0 > 1e-6) { ux = (p[i][0] - p[0][0]) / d0; uy = (p[i][1] - p[0][1]) / d0; break; } }
-    for (let i = 0; i < n; i++) {
-      const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const d = Math.hypot(dx, dy);
-      if (d > 1e-6) { ux = dx / d; uy = dy / d; }
-      w += (wide(s, p[i][2]) / 2 - w) * 0.55;
-      run += i ? Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) : 0; const end = Math.min(run, all - run), v = w; if (end < taper) w *= 0.55 + 0.45 * (end / taper); L.push([p[i][0] - uy * w, p[i][1] + ux * w]); R.push([p[i][0] + uy * w, p[i][1] - ux * w]); tip = w; w = v;
+    ensureOutlineBuf(n);
+    let all = 0;
+    oSeg[0] = 0;
+    for (let i = 1; i < n; i++) {
+      const dx = p[i][0] - p[i - 1][0], dy = p[i][1] - p[i - 1][1];
+      const sd = Math.sqrt(dx * dx + dy * dy);
+      oSeg[i] = sd;
+      all += sd;
     }
-    const side = (q) => { for (let i = 1; i < q.length - 1; i++) path.quadraticCurveTo(q[i][0], q[i][1], (q[i][0] + q[i + 1][0]) / 2, (q[i][1] + q[i + 1][1]) / 2); const e = q[q.length - 1]; path.lineTo(e[0], e[1]); };
-    const cap = (c, from, r) => { const a = Math.atan2(from[1] - c[1], from[0] - c[0]); path.arc(c[0], c[1], r, a, a - Math.PI, true); };
-    path.moveTo(L[0][0], L[0][1]); side(L); cap(p[n - 1], L[n - 1], Math.max(0.2, tip)); const back = R.reverse(); path.lineTo(back[0][0], back[0][1]); side(back); cap(p[0], back[n - 1], Math.max(0.2, Math.hypot(back[n - 1][0] - p[0][0], back[n - 1][1] - p[0][1]))); path.closePath(); return path;
+    if (n === 1 || all < 0.4) { path.arc(p[0][0], p[0][1], Math.max(0.4, wide(s, p[n - 1][2]) / 2), 0, 7); return path; }
+    const penK = PENS[s.k] || PENS.ball, baseW = s.w * 0.5, spanW = penK.most - penK.least, curveW = penK.curve;
+    let w = baseW * (penK.least + spanW * Math.pow(clamp((p[0][2] - 0.08) / 0.84, 0, 1), curveW));
+    let run = 0, tip = w, head = w, ux = 1, uy = 0;
+    const taper = Math.min(5, all / 4);
+    for (let i = 1; i < n; i++) {
+      const dx0 = p[i][0] - p[0][0], dy0 = p[i][1] - p[0][1], d0 = Math.sqrt(dx0 * dx0 + dy0 * dy0);
+      if (d0 > 1e-6) { ux = dx0 / d0; uy = dy0 / d0; break; }
+    }
+    for (let i = 0; i < n; i++) {
+      const a = p[i > 0 ? i - 1 : 0], b = p[i + 1 < n ? i + 1 : n - 1];
+      const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 1e-6) { ux = dx / d; uy = dy / d; }
+      const tw = baseW * (penK.least + spanW * Math.pow(clamp((p[i][2] - 0.08) / 0.84, 0, 1), curveW));
+      w += (tw - w) * 0.55;
+      run += oSeg[i];
+      const end = run < all - run ? run : all - run, v = w;
+      if (end < taper) w *= 0.55 + 0.45 * (end / taper);
+      const px = p[i][0], py = p[i][1];
+      oLx[i] = px - uy * w; oLy[i] = py + ux * w;
+      oRx[i] = px + uy * w; oRy[i] = py - ux * w;
+      if (i === 0) head = w;
+      tip = w;
+      w = v;
+    }
+    path.moveTo(oLx[0], oLy[0]);
+    for (let i = 1; i < n - 1; i++) path.quadraticCurveTo(oLx[i], oLy[i], (oLx[i] + oLx[i + 1]) * 0.5, (oLy[i] + oLy[i + 1]) * 0.5);
+    path.lineTo(oLx[n - 1], oLy[n - 1]);
+    const a1 = Math.atan2(oLy[n - 1] - p[n - 1][1], oLx[n - 1] - p[n - 1][0]);
+    path.arc(p[n - 1][0], p[n - 1][1], Math.max(0.2, tip), a1, a1 - Math.PI, true);
+    path.lineTo(oRx[n - 1], oRy[n - 1]);
+    for (let i = n - 2; i > 0; i--) path.quadraticCurveTo(oRx[i], oRy[i], (oRx[i] + oRx[i - 1]) * 0.5, (oRy[i] + oRy[i - 1]) * 0.5);
+    path.lineTo(oRx[0], oRy[0]);
+    const a0 = Math.atan2(oRy[0] - p[0][1], oRx[0] - p[0][0]);
+    path.arc(p[0][0], p[0][1], Math.max(0.2, head), a0, a0 - Math.PI, true);
+    path.closePath();
+    return path;
   };
   const box = (s) => {
     if (s._b) return s._b; if (s.a) { const c = Math.abs(Math.cos(s.a)), n = Math.abs(Math.sin(s.a)), w = (s.w * c + s.h * n) / 2, k = (s.w * n + s.h * c) / 2, x = s.x + s.w / 2, y = s.y + s.h / 2; return (s._b = [x - w, y - k, x + w, y + k]); } if (s.t !== "s") return (s._b = [s.x, s.y, s.x + s.w, s.y + s.h]);
@@ -89,22 +132,86 @@ const Ink = (() => {
   const rubbed = (s, p, w) => { const q = points(s); let n = 0; for (const o of q) { for (let i = 0; i < p.length; i++) if (Math.hypot(p[i][0] - o[0], p[i][1] - o[1]) < w) { n++; break; } } return n >= q.length * 0.6; };
 
   // ── erasing and choosing ──
-  const near = (s, x, y, r) => { const b = box(s); if (x < b[0] - r || y < b[1] - r || x > b[2] + r || y > b[3] + r) return false; if (s.t !== "s") return false; const p = points(s), R = r + s.w / 2; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[i + 1] || a, dx = c[0] - a[0], dy = c[1] - a[1], k = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(a[0] + dx * k - x, a[1] + dy * k - y) < R) return true; } return false; };
-  // What is left of a stroke after a round eraser went over it: none, or its pieces.
+  const near = (s, x, y, r) => {
+    if (s.t !== "s") return false;
+    const b = box(s);
+    if (x < b[0] - r || y < b[1] - r || x > b[2] + r || y > b[3] + r) return false;
+    const p = points(s), R = r + s.w / 2, R2 = R * R;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], c = p[i + 1] || a, dx = c[0] - a[0], dy = c[1] - a[1], k = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+      const ex = a[0] + dx * k - x, ey = a[1] + dy * k - y;
+      if (ex * ex + ey * ey < R2) return true;
+    }
+    return false;
+  };
   const cut = (s, x, y, r) => {
-    const p = points(s), R = r + s.w / 4, dense = []; for (let i = 0; i < p.length; i++) { dense.push(p[i]); const n = p[i + 1]; if (n) { const d = Math.hypot(n[0] - p[i][0], n[1] - p[i][1]), k = Math.floor(d / Math.max(1, r / 2)); for (let j = 1; j < k; j++) dense.push(p[i].map((v, a) => v + (n[a] - v) * j / k)); } }
-    const out = []; let run = []; for (const o of dense) { if (Math.hypot(o[0] - x, o[1] - y) < R) { if (run.length > 1) out.push(run); run = []; } else run.push(o); } if (run.length > 1) out.push(run);
+    const p = points(s), R = r + s.w / 4, R2 = R * R, step = Math.max(1, r / 2), dense = [];
+    for (let i = 0; i < p.length; i++) {
+      dense.push(p[i]);
+      const n = p[i + 1];
+      if (n) {
+        const dx = n[0] - p[i][0], dy = n[1] - p[i][1], k = Math.floor(Math.sqrt(dx * dx + dy * dy) / step);
+        for (let j = 1; j < k; j++) dense.push(p[i].map((v, a) => v + (n[a] - v) * j / k));
+      }
+    }
+    const out = []; let run = [];
+    for (const o of dense) {
+      const dx = o[0] - x, dy = o[1] - y;
+      if (dx * dx + dy * dy < R2) { if (run.length > 1) out.push(run); run = []; } else run.push(o);
+    }
+    if (run.length > 1) out.push(run);
     return out.map((q) => ({ t: "s", id: id(), k: s.k, c: s.c, w: s.w, ...(s.d ? { d: s.d } : {}), at: s.at + q[0][3], rec: s.rec, p: pack(q.map((o) => [o[0], o[1], o[2], o[3] - q[0][3]])) }));
   };
   const inside = (l, x, y) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < (l[j][0] - l[i][0]) * (y - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) c = !c; return c; };
-  const caught = (s, l) => { if (s.t !== "s") return inside(l, s.x + s.w / 2, s.y + s.h / 2); const p = points(s); let n = 0; for (const o of p) n += inside(l, o[0], o[1]); return n > p.length * 0.6; };
+  const caught = (s, l) => {
+    let lb = l._b;
+    if (!lb || l._bn !== l.length) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let i = 0; i < l.length; i++) {
+        const q = l[i];
+        if (q[0] < x0) x0 = q[0];
+        if (q[1] < y0) y0 = q[1];
+        if (q[0] > x1) x1 = q[0];
+        if (q[1] > y1) y1 = q[1];
+      }
+      lb = l._b = [x0, y0, x1, y1];
+      l._bn = l.length;
+    }
+    if (s.t !== "s") {
+      const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+      if (cx < lb[0] || cx > lb[2] || cy < lb[1] || cy > lb[3]) return false;
+      return inside(l, cx, cy);
+    }
+    const sb = box(s);
+    if (sb[2] < lb[0] || sb[0] > lb[2] || sb[3] < lb[1] || sb[1] > lb[3]) return false;
+    const p = points(s), len = p.length, need = len * 0.6;
+    let n = 0;
+    for (let i = 0; i < len; i++) {
+      const o = p[i];
+      if (o[0] >= lb[0] && o[0] <= lb[2] && o[1] >= lb[1] && o[1] <= lb[3] && inside(l, o[0], o[1])) {
+        if (++n > need) return true;
+      }
+      if (n + (len - 1 - i) <= need) return false;
+    }
+    return false;
+  };
   const moved = (s, f) => { const o = { ...s, id: id() }; for (const k of ["_p", "_o", "_b"]) delete o[k]; const p0 = f(0, 0), px = f(1, 0), py = f(0, 1), dx1 = px[0] - p0[0], dy1 = px[1] - p0[1], dx2 = py[0] - p0[0], dy2 = py[1] - p0[1], sx = Math.hypot(dx1, dy1), sy = Math.hypot(dx2, dy2); if (s.t === "s") { o.p = pack(points(s).map((q) => [...f(q[0], q[1]), q[2], q[3]])); o.w = s.w * sx; } else { const c = f(s.x + s.w / 2, s.y + s.h / 2), det = dx1 * dy2 - dy1 * dx2, ang = Math.atan2(dy1, dx1); o.w = s.w * sx; o.h = s.h * sy; o.x = c[0] - o.w / 2; o.y = c[1] - o.h / 2; if (det > 0 && Math.abs(ang) > 1e-6 && s.t === "i") o.a = (s.a || 0) + ang; if (s.t === "c") o.q = [...f(s.q[0], s.q[1]), ...f(s.q[2], s.q[3])]; } return o; };
 
-  // ── two copies of a page become one: nothing anybody wrote is lost ──
-  // Items never change, they are replaced: so a page is the items of both without those taken away.
   const page = (paper = "lines", size = A4, tint = "#fbf6e9") => ({ id: id(), size, paper, tint, items: {}, gone: {} });
   const merge = (a, b) => { const gone = { ...a.gone, ...b.gone }, items = {}; for (const s of [a, b]) for (const [k, v] of Object.entries(s.items || {})) if (!gone[k]) items[k] = v; const n = (b.at || 0) > (a.at || 0) ? b : a; const out = { ...n, items, gone }; delete out._s; delete out._n; return out; };
-  const clean = (p) => ({ ...Object.fromEntries(Object.entries(p).filter(([n]) => n[0] !== "_")), items: Object.fromEntries(Object.entries(p.items).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).filter(([n]) => n[0] !== "_"))])) });
+  const clean = (p) => {
+    const out = {};
+    // The same order as before: what is stored stays the same, letter by letter.
+    for (const k in p) if (k.charCodeAt(0) !== 95) out[k] = k === "items" ? null : p[k];
+    const items = {};
+    for (const k in p.items) {
+      const v = p.items[k], c = {};
+      for (const m in v) if (m.charCodeAt(0) !== 95) c[m] = v[m];
+      items[k] = c;
+    }
+    out.items = items;
+    return out;
+  };
   // Pictures lie at the bottom, then notes and tables, highlighter, ink; tape covers all.
   const layer = (s) => (s.t === "i" ? 0 : s.bg || s.t === "b" || s.t === "f" ? 1 : s.k === "marker" ? 2 : s.k === "tape" ? 4 : 3);
   const order = (p) => p._s && p._n === p._v ? p._s : (p._n = p._v, p._s = Object.values(p.items).sort((a, b) => layer(a) - layer(b) || a.at - b.at));
